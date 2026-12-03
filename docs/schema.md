@@ -34,4 +34,4 @@ Full sync replaces the corresponding category. Deltas update an existing baselin
 
 During live capture, each output is atomically replaced before `inventory_updated` is emitted. During replay, files are written at the end. Each file is replaced independently. `summary SNAPSHOT --json` emits one JSON object containing counts and sync metadata. The machine summaries omit player UIDs, network flow IDs, and session secrets.
 
-`zod.json` contains the drive disc collection in the ZOD v1 representation. Use `snapshot.json` for W-Engines, agents, and materials.
+`zod.json` includes every archived disc in the ZOD v1 representation and keeps the archived set key. A downstream importer may use an older set catalog. Zenless Optimizer `1.15.0+zo` displays Bloodwing Nocturne and Monument of the Star as Astral Voice. Use `snapshot.json` or `discs.csv` to verify set names across the full inventory. W-Engines, agents, and materials are in `snapshot.json`.

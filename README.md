@@ -32,7 +32,9 @@ Start the capture before you log in, then enter the game for a full disc sync. T
 
 - `snapshot.json` has inventory details and reported sync status. `complete: true` means a full disc list was observed for the current account.
 - `discs.csv` has one row per drive disc, with localized labels.
-- `zod.json` is a drive disc export for [Zenless Optimizer](https://frzyc.github.io/zenless-optimizer/).
+- `zod.json` is an interchange export that keeps every Drive Disc and its archived set key. Snapshot JSON and CSV can be used on their own.
+
+Zenless Optimizer `1.15.0+zo` imports supported sets but displays Bloodwing Nocturne and Monument of the Star as Astral Voice. Use the snapshot or CSV for accurate set names across the full 3.4 inventory. [Zenless Optimizer](https://frzyc.github.io/zenless-optimizer/)
 
 Keep your exports, `last_session.json`, and recorded packets private. A snapshot can include player and item identifiers. The session file stores local decoding state so capture can resume. Live capture and replay run passively. `seed --online` is the command that makes network requests. [Schema and events](docs/schema.md)
 

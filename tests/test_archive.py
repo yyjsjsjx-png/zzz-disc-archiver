@@ -95,6 +95,28 @@ def test_localized_csv_and_snapshot_round_trip(tmp_path):
     assert restored.snapshot().total_discs == 0
 
 
+
+def test_zod_keeps_new_set_keys_and_full_inventory(tmp_path):
+    archive = LiveDiscArchive()
+    archive.apply_event({
+        "kind": "discs_full",
+        "discs": [
+            {**_disc(1), "id": 31044},
+            {**_disc(2), "id": 34344},
+            {**_disc(3), "id": 34444},
+        ],
+    })
+
+    paths = archive.export_all(tmp_path)
+    zod = json.loads(paths["zod_json"].read_text(encoding="utf-8"))
+    assert {disc["setKey"] for disc in zod["discs"]} == {
+        "WoodpeckerElectro", "MonumentOfTheStar", "BloodwingNocturne",
+    }
+    assert len(zod["discs"]) == archive.snapshot().total_discs == 3
+    with paths["csv"].open(encoding="utf-8-sig", newline="") as handle:
+        assert len(list(csv.DictReader(handle))) == 3
+
+
 def test_atomic_export_preserves_prior_file_if_replace_fails(tmp_path, monkeypatch):
     target = tmp_path / "snapshot.json"
     atomic_write_text(target, "existing data")

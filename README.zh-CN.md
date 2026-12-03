@@ -32,7 +32,9 @@ uv run zzz-disc-archiver live --out outputs/live --lang zh
 
 - `snapshot.json` 包含库存详情和同步状态。`complete: true` 表示当前账号已收到过全量驱动盘列表。
 - `discs.csv` 每行一张盘，支持中英文表头和标签。
-- `zod.json` 是供 [Zenless Optimizer](https://frzyc.github.io/zenless-optimizer/) 导入的驱动盘数据。
+- `zod.json` 是交换格式，包含全部驱动盘及其归档套装键。快照和 CSV 均可直接使用。
+
+Zenless Optimizer `1.15.0+zo` 可导入它已支持的套装，但会把 3.4 的「赤翼夜曲」和「星之碑」显示成「静听嘉音」。需要核对 3.4 全量库存的套装名称时，请以快照或 CSV 为准。 [Zenless Optimizer](https://frzyc.github.io/zenless-optimizer/)
 
 请在本地保管导出、`last_session.json` 和录制文件。快照可能包含玩家和装备标识，缓存用于恢复本地解码。实时抓包和回放都是被动操作。只有 `seed --online` 会主动联网。另见[字段和事件说明](docs/schema.md)。
 
