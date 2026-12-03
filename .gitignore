@@ -16,7 +16,6 @@ __pycache__/
 last_session.json
 snapshot.json
 discs.csv
-zod.json
 *.pcap
 *.pcapng
 *.etl

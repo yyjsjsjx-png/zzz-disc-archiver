@@ -33,7 +33,7 @@ Start the capture before you log in, then enter the game for a full disc sync. T
 - `snapshot.json` is the versioned inventory export for scripts and agents. It includes Drive Discs, W-Engines, agents, materials, game identifiers, localized labels, and sync status.
 - `discs.csv` provides one row per drive disc with localized labels. Use the JSON snapshot for typed stats, stable keys, and relationships across inventory categories.
 
-Use `schema` to obtain the JSON Schema and `summary SNAPSHOT --json` to check whether the current account has a full disc baseline. The reader also accepts snapshots made by the previous local build.
+Use `schema` to obtain the JSON Schema and `summary SNAPSHOT --json` to check whether the current account has a full disc baseline.
 
 Keep your exports, `last_session.json`, and recorded packets private. A snapshot can include player and item identifiers. The session file stores local decoding state so capture can resume. Live capture and replay run passively. `seed --online` is the command that makes network requests. [Schema and events](docs/schema.md)
 

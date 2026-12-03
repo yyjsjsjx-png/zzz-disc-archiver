@@ -15,8 +15,7 @@ def _rows(stdout):
     return [json.loads(line) for line in stdout.splitlines()]
 
 
-@pytest.mark.parametrize("snapshot_version", ["1", "2"])
-def test_live_session_resume_and_json_privacy(tmp_path, monkeypatch, capsys, snapshot_version):
+def test_live_session_resume_and_json_privacy(tmp_path, monkeypatch, capsys):
     args = Namespace(out=tmp_path, seed=[], region="CN")
     reporter = cli._Reporter(machine=True)
     packet = UdpPacket(1.0, "192.0.2.1", 20501, "192.0.2.2", 60000, b"")
@@ -40,11 +39,7 @@ def test_live_session_resume_and_json_privacy(tmp_path, monkeypatch, capsys, sna
 
     snapshot_path = tmp_path / "snapshot.json"
     stored = json.loads(snapshot_path.read_text(encoding="utf-8"))
-    assert stored["schema_version"] == "2"
-    if snapshot_version == "1":
-        stored["schema_version"] = "1"
-        stored["discs"][0]["main_stat"]["zod_key"] = "hp"
-        snapshot_path.write_text(json.dumps(stored), encoding="utf-8")
+    assert stored["schema_version"] == "1"
 
     resumed = cli._ArchiveRun(args, reporter, live=True)
     assert resumed.decoder.resume_sessions == {(2, 3): 12345}
@@ -63,7 +58,7 @@ def test_live_session_resume_and_json_privacy(tmp_path, monkeypatch, capsys, sna
     assert lines[-1]["total_discs"] == 0
     assert all(not (obj.keys() & {"session_key", "token", "conv", "flow_id", "player_uid"}) for obj in lines)
     result = json.loads(snapshot_path.read_text(encoding="utf-8"))
-    assert result["schema_version"] == "2" and not result["discs"]
+    assert result["schema_version"] == "1" and not result["discs"]
     snapshot = Snapshot.model_validate(result)
     assert snapshot.complete and snapshot.region == "CN" and snapshot.player_uid == "4291"
 
@@ -85,17 +80,26 @@ def test_schema_and_summary_subcommands(tmp_path, capsys):
     assert schema["title"] == "Snapshot"
     assert schema["$schema"] == "https://json-schema.org/draft/2020-12/schema"
     assert "discs" in schema["properties"]
-    assert schema["properties"]["schema_version"]["default"] == "2"
-    assert "zod_key" not in schema["$defs"]["StatDetail"]["properties"]
+    assert schema["properties"]["schema_version"]["const"] == "1"
+    assert schema["properties"]["schema_version"]["default"] == "1"
     path = tmp_path / "snapshot.json"
-    snapshot = Snapshot(region="Asia", player_uid="42", total_discs=7).model_dump(mode="json")
-    for version in ("1", "2"):
-        path.write_text(json.dumps({**snapshot, "schema_version": version}), encoding="utf-8")
-        assert cli.main(["--lang", "en", "summary", str(path), "--json"]) == 0
-        result = json.loads(capsys.readouterr().out)
-        assert result["schema_version"] == "2"
-        assert result["total_discs"] == 7 and result["region"] == "Asia"
-        assert "player_uid" not in result
+    snapshot = Snapshot(region="Asia", player_uid="42", total_discs=7)
+    path.write_text(snapshot.model_dump_json(), encoding="utf-8")
+    assert cli.main(["--lang", "en", "summary", str(path), "--json"]) == 0
+    result = json.loads(capsys.readouterr().out)
+    assert result["schema_version"] == "1"
+    assert result["total_discs"] == 7 and result["region"] == "Asia"
+    assert "player_uid" not in result
+
+
+@pytest.mark.parametrize("version", ["2", 1])
+def test_summary_rejects_unsupported_snapshot_versions(tmp_path, capsys, version):
+    path = tmp_path / "snapshot.json"
+    path.write_text(json.dumps({"schema_version": version}), encoding="utf-8")
+
+    assert cli.main(["--lang", "en", "summary", str(path), "--json"]) == 1
+    error, = _rows(capsys.readouterr().out)
+    assert (error["kind"], error["code"]) == ("error", "command_failed")
 
 
 @pytest.mark.skipif(os.name != "nt", reason="Windows elevation")

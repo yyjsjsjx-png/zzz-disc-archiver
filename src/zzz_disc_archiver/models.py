@@ -6,15 +6,14 @@ renames or removals bump the version.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
 from datetime import datetime
-from typing import Any, Final, Literal
+from typing import Final, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field
 
 from . import __version__
 
-SCHEMA_VERSION: Final = "2"
+SCHEMA_VERSION: Final = "1"
 
 StatKey = Literal[
     "hp",
@@ -126,7 +125,7 @@ class AgentItem(BaseModel):
 class Snapshot(BaseModel):
     model_config = ConfigDict(json_schema_serialization_defaults_required=True)
 
-    schema_version: Literal["2"] = SCHEMA_VERSION
+    schema_version: Literal["1"] = SCHEMA_VERSION
     generator: str = f"zzz-disc-archiver {__version__}"
     protocol_version: str = ""
     region: str = Field(default="", description="Server region detected from the login handshake")
@@ -152,11 +151,3 @@ class Snapshot(BaseModel):
     weapons: list[WeaponItem] = Field(default_factory=list)
     agents: list[AgentItem] = Field(default_factory=list)
     materials: dict[str, int] = Field(default_factory=dict, description="item id -> count")
-
-    @model_validator(mode="before")
-    @classmethod
-    def _upgrade_v1(cls, data: Any) -> Any:
-        if isinstance(data, Mapping) and data.get("schema_version") == "1":
-            # The v2 stat model ignores the field retired in this version.
-            return {**data, "schema_version": SCHEMA_VERSION}
-        return data

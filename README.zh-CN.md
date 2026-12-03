@@ -33,7 +33,7 @@ uv run zzz-disc-archiver live --out outputs/live --lang zh
 - `snapshot.json` 是供脚本和 Agent 使用的带版本库存数据，包含驱动盘、音擎、代理人、材料、游戏标识、中英文名称和同步状态。
 - `discs.csv` 每行一张盘，支持中英文表头和标签。需要类型化词条、稳定键和装备关联时，使用 JSON 快照。
 
-`schema` 输出 JSON Schema。`summary SNAPSHOT --json` 可检查当前账号是否已收到全量驱动盘列表。上一版已生成的本地快照仍可读取。
+`schema` 输出 JSON Schema。`summary SNAPSHOT --json` 可检查当前账号是否已收到全量驱动盘列表。
 
 请在本地保管导出、`last_session.json` 和录制文件。快照可能包含玩家和装备标识，缓存用于恢复本地解码。实时抓包和回放都是被动操作。只有 `seed --online` 会主动联网。另见[字段和事件说明](docs/schema.md)。
 

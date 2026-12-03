@@ -142,7 +142,7 @@ def test_detects_asia_and_decodes_full_inventory_from_pcapng(tmp_path, capsys):
         "replay_finished", "Asia", True, 1,
     )
     snapshot = json.loads((out / "snapshot.json").read_text(encoding="utf-8"))
-    assert snapshot["schema_version"] == final["schema_version"] == "2"
+    assert snapshot["schema_version"] == final["schema_version"] == "1"
     exported, = snapshot["discs"]
     assert (exported["uid"], exported["set_id"], exported["set_key"]) == (
         str(DISC_UID), 31000, "woodpecker-electro",

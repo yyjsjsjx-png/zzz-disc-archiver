@@ -1,6 +1,6 @@
-# Snapshot schema v2
+# Snapshot schema v1
 
-Run `zzz-disc-archiver schema` to generate the JSON Schema (Draft 2020-12) for `snapshot.json`. The top-level version is the string `"2"`. Compatible additions can appear within one schema version. Removals or renames require a new version. The reader accepts version 1 snapshots created by the previous local build and normalizes them to version 2 when loaded. A later export writes version 2.
+Run `zzz-disc-archiver schema` to generate the JSON Schema (Draft 2020-12) for `snapshot.json`. The top-level version is the string `"1"`. Compatible additions can appear within one schema version. Removals or renames require a new version.
 
 | Field | Meaning |
 | --- | --- |

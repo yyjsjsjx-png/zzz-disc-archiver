@@ -82,13 +82,12 @@ def test_localized_csv_and_snapshot_round_trip(tmp_path):
     snapshot_path = paths["snapshot_json"]
     snapshot_text = snapshot_path.read_text(encoding="utf-8")
     data = json.loads(snapshot_text)
-    assert data["schema_version"] == "2"
+    assert data["schema_version"] == "1"
     first_disc = data["discs"][0]
     assert (first_disc["set_id"], first_disc["set_key"]) == (31000, "woodpecker-electro")
     assert (first_disc["set_name_zh"], first_disc["set_name_en"]) == ("啄木鸟电音", "Woodpecker Electro")
     stat, = first_disc["sub_stats"]
     assert (stat["key"], stat["add_value"], stat["rolls"], stat["value"]) == ("atk", 2, 1, 38.0)
-    assert "zod_key" not in stat
     snapshot_path.write_text(snapshot_text, encoding="utf-8-sig")
     restored = LiveDiscArchive()
     restored.load_snapshot_file(snapshot_path)
@@ -125,28 +124,6 @@ def test_native_exports_keep_new_set_keys_and_full_inventory(tmp_path):
             "2": "Monument of the Star",
             "3": "Bloodwing Nocturne",
         }
-
-
-def test_v1_snapshot_import_preserves_inventory_and_writes_v2(tmp_path):
-    archive = LiveDiscArchive()
-    archive.apply_event(_session("101"))
-    archive.apply_event({"kind": "discs_full", "discs": [_disc(25)], "flow_id": "adapter/first"})
-    expected = archive.snapshot()
-    path = tmp_path / "legacy.json"
-    legacy = expected.model_dump(mode="json")
-    legacy["schema_version"] = "1"
-    legacy["discs"][0]["main_stat"]["zod_key"] = "crit_"
-    legacy["discs"][0]["sub_stats"][0]["zod_key"] = "atk"
-    path.write_text(json.dumps(legacy), encoding="utf-8-sig")
-
-    restored = LiveDiscArchive()
-    assert restored.load_snapshot_file(path) == expected
-    assert restored.snapshot() == expected
-
-    exports = restored.export_all(tmp_path)
-    saved = json.loads(exports["snapshot_json"].read_text(encoding="utf-8"))
-    assert saved == expected.model_dump(mode="json")
-    assert saved["schema_version"] == "2"
 
 
 def test_atomic_export_preserves_prior_file_if_replace_fails(tmp_path, monkeypatch):
