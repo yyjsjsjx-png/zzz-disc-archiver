@@ -1,0 +1,22 @@
+[build-system]
+requires = ["uv_build>=0.13.8,<0.14"]
+build-backend = "uv_build"
+
+[project]
+name = "zzz-disc-archiver"
+version = "0.1.0"
+description = "Passive, local drive disc and inventory exports for Zenless Zone Zero"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE", "licenses/*.txt", "THIRD_PARTY_NOTICES.md"]
+dependencies = ["pydantic>=2"]
+
+[project.scripts]
+zzz-disc-archiver = "zzz_disc_archiver.cli:main"
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[tool.uv.build-backend]
+source-include = ["AGENTS.md", "README.zh-CN.md", "docs/**", "tests/**"]

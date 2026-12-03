@@ -1,0 +1,89 @@
+{
+    "xorSeeds": {
+        "Europe": "9543521FC9C8CAED",
+        "America": "50C21982AC009AF2",
+        "Asia": "1A7E69FE2F49590A",
+        "TW,HK,MO": "883B27204BF725D3",
+        "CN": "E22C13DFFEA641FE"
+    },
+    "cmdPlayerGetTokenScRsp": 1290,
+    "tokenRsp": {
+        "uid": 5
+    },
+    "cmdGetEquipDataScRsp": 1336,
+    "cmdGetWeaponDataScRsp": 5358,
+    "cmdGetAvatarDataScRsp": 3943,
+    "cmdGetItemDataScRsp": 7812,
+    "cmdPlayerSyncNotify": 3283,
+    "itemData": {
+        "materials": 5,
+        "currencies": 12
+    },
+    "materialInfo": {
+        "id": 10,
+        "count": 9
+    },
+    "syncNotify": {
+        "itemSync": 2,
+        "avatarSync": 10,
+        "discUpserts": 10,
+        "discDeletes": 8,
+        "weaponUpserts": 4,
+        "weaponDeletes": 14,
+        "materialUpserts": 15,
+        "avatarUpserts": 11
+    },
+    "agentData": {
+        "agents": 15
+    },
+    "agentInfo": {
+        "id": 13,
+        "level": 9,
+        "promotion": 5,
+        "weaponUid": 11,
+        "mindscape": 4,
+        "skills": 7,
+        "dressed_equips": 10
+    },
+    "agentSkill": {
+        "skill_type": 4,
+        "level": 13
+    },
+    "agentEquip": {
+        "uid": 1,
+        "slot": 8
+    },
+    "equipData": {
+        "discs": 8
+    },
+    "discInfo": {
+        "uid": 9,
+        "id": 3,
+        "level": 4,
+        "exp": 1,
+        "break_level": 7,
+        "locked": 5,
+        "discarded": 12,
+        "is_new": 13,
+        "mainStat": 15,
+        "subStats": 10
+    },
+    "discStat": {
+        "key": 14,
+        "base_value": 15,
+        "add_value": 6
+    },
+    "weaponData": {
+        "weapons": 12
+    },
+    "weaponInfo": {
+        "id": 8,
+        "uid": 10,
+        "level": 11,
+        "phase": 12,
+        "modification": 14,
+        "exp": 15,
+        "locked": 7,
+        "is_new": 13
+    }
+}

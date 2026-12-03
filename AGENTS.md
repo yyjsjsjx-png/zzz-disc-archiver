@@ -1,0 +1,14 @@
+# Working with ZZZ Disc Archiver
+
+Use `uv sync` to create the local environment and `uv run pytest` for the tests. Source lives in `src/zzz_disc_archiver`. The bundled version 3.4 profile is under `assets/profiles/zzz-3.4` inside the package.
+
+## Using exports
+
+- Run `uv run zzz-disc-archiver summary SNAPSHOT --json` to read counts and sync status.
+- Run `uv run zzz-disc-archiver schema` for the authoritative snapshot JSON Schema. See [field and event semantics](docs/schema.md).
+- For live monitoring, an already elevated 64-bit Windows terminal can run `uv run zzz-disc-archiver live --out DIR --json`. Parse each stdout line independently. When `inventory_updated` arrives, the updated snapshot is on disk.
+- When the task calls for a full inventory, verify `complete` before using counts. A login during capture gives a fresh full-sync baseline. A partial snapshot can still contain useful deltas.
+- Use `set_key`, stat `key`, and string instance IDs to match entries. Treat name fields as display labels.
+- Run `seed` offline by default. Use `seed --online` when the user intends to contact official dispatch endpoints.
+
+Keep player exports, raw captures, and `last_session.json` local. Use synthetic fixtures in committed tests. Ask before sharing a user's exports with a remote service. Preserve field semantics within a snapshot schema version and bump it on breaking changes.
