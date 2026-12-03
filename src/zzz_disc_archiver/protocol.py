@@ -156,6 +156,23 @@ class _Session:
     region: str = ""
 
 
+def extract_server_key(data: bytes, rsa_key: tuple[int, int, int]) -> int:
+    """Find the RSA-encrypted server key in a login response without a message schema."""
+    for item in parse_fields(data):
+        if item.wire != 2 or not isinstance(item.value, bytes):
+            continue
+        try:
+            cipher = base64.b64decode(item.value, validate=True)
+            if len(cipher) != rsa_key[2]:
+                continue
+            plain = rsa_decrypt_block(cipher, rsa_key)
+            if len(plain) == 8:
+                return int.from_bytes(plain, "little")
+        except (ValueError, binascii.Error):
+            continue
+    raise ProtocolError("no decryptable server key in login response")
+
+
 def parse_seed(value: str | int) -> int:
     if isinstance(value, int):
         return value
@@ -362,19 +379,7 @@ class ZzzProtocolDecoder:
     # ------------------------------------------------------------------ handshake
 
     def _extract_server_key(self, data: bytes) -> int:
-        for item in parse_fields(data):
-            if item.wire != 2 or not isinstance(item.value, bytes):
-                continue
-            try:
-                cipher = base64.b64decode(item.value, validate=True)
-                if len(cipher) != self._rsa_key[2]:
-                    continue
-                plain = rsa_decrypt_block(cipher, self._rsa_key)
-                if len(plain) == 8:
-                    return int.from_bytes(plain, "little")
-            except (ValueError, binascii.Error):
-                continue
-        raise ProtocolError("no decryptable server key in login response")
+        return extract_server_key(data, self._rsa_key)
 
     def _try_regions(self, body: bytes) -> tuple[str, int, bytes] | None:
         """Return ``(region, server_key, plaintext)`` for the first seed that decrypts the login response."""
@@ -687,6 +692,14 @@ class ZzzProtocolDecoder:
             slot = field_int(em, int(ae["slot"]))
             if uid > 0 and 1 <= slot <= 6:
                 equips.append({"uid": uid, "slot": slot})
+        skills = []
+        sk = self.datamine.get("agentSkill")
+        if sk and ai.get("skills"):
+            for skm in field_messages(msg, int(ai["skills"])):
+                skills.append({
+                    "type": field_int(skm, int(sk["skill_type"])),
+                    "level": field_int(skm, int(sk["level"])),
+                })
         wp_uid = field_int(msg, int(ai["weaponUid"]))
         return {
             "id": field_int(msg, int(ai["id"])),
@@ -695,4 +708,5 @@ class ZzzProtocolDecoder:
             "mindscape": field_int(msg, int(ai["mindscape"])),
             "weapon_uid": wp_uid if wp_uid > 0 else None,
             "equips": equips,
+            "skills": skills,
         }

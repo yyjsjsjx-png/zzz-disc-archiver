@@ -16,8 +16,7 @@
     "cmdGetItemDataScRsp": 7812,
     "cmdPlayerSyncNotify": 3283,
     "itemData": {
-        "materials": 5,
-        "currencies": 12
+        "materials": 5
     },
     "materialInfo": {
         "id": 10,

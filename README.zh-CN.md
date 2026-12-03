@@ -25,12 +25,13 @@ uv run zzz-disc-archiver live --out outputs/live --lang zh
 | `seed --online --game-dir DIR` | 读本地客户端配置，向该客户端对应的官方网关查询并推导种子。 |
 | `schema` | 输出快照的 JSON Schema。 |
 | `summary SNAPSHOT --json` | 读取快照中的库存计数和同步状态。 |
+| `infer-profile CAPTURE --baseline SNAPSHOT --out DIR --game-version V` | 用新版本的抓包和更新前导出的快照，生成新版本的协议目录。 |
 
-`live` 和 `replay` 支持 `--region REGION`，也支持用一个或多个 `--seed REGION=HEX` 指定种子。`--lang zh` 或 `--lang en` 控制命令行提示和 CSV 的语言。另见[种子推导说明](docs/seed-derivation.zh-CN.md)。
+`live` 和 `replay` 支持 `--region REGION`，也支持用一个或多个 `--seed REGION=HEX` 指定种子。`live`、`replay`、`seed` 和 `infer-profile` 可以用 `--profile DIR` 指定内置资料以外的协议目录。`--lang zh` 或 `--lang en` 控制命令行提示和 CSV 的语言。另见[种子推导说明](docs/seed-derivation.zh-CN.md)。
 
 ## 导出
 
-- `snapshot.json` 是供脚本和 Agent 使用的带版本库存数据，包含驱动盘、音擎、代理人、材料、游戏标识、中英文名称和同步状态。
+- `snapshot.json` 是供脚本和 Agent 使用的带版本库存数据，包含驱动盘、音擎、代理人（含技能等级）、材料、游戏标识、中英文名称和同步状态。
 - `discs.csv` 每行一张盘，支持中英文表头和标签。需要类型化词条、稳定键和装备关联时，使用 JSON 快照。
 
 `schema` 输出 JSON Schema。`summary SNAPSHOT --json` 可检查当前账号是否已收到全量驱动盘列表。
@@ -43,6 +44,6 @@ uv run zzz-disc-archiver live --out outputs/live --lang zh
 
 ## 社区维护
 
-游戏更新或原维护者不再跟进时，可按指南更新协议、核对实测结果，并在自己的 fork 中继续维护。 [游戏协议维护指南](docs/maintaining-profiles.zh-CN.md)
+每次游戏更新都会打乱协议。`infer-profile` 以更新前导出的快照为已知明文，从你自己的抓包重建协议目录，因此更新不依赖上游资料。指南说明了操作流程、核对方法，以及如何在自己的 fork 中继续维护。见[游戏协议维护指南](docs/maintaining-profiles.zh-CN.md)。
 
 [MIT 许可证](LICENSE) · [第三方声明](THIRD_PARTY_NOTICES.md)

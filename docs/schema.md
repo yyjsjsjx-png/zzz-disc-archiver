@@ -15,6 +15,8 @@ Run `zzz-disc-archiver schema` to generate the JSON Schema (Draft 2020-12) for `
 
 Drive disc and W-Engine instance IDs are decimal strings. Keep them as strings to preserve precision and compare them within an account. `agents[].equips` maps slot strings `"1"` through `"6"` to drive disc instance IDs. An unequipped disc has `equipped_agent_id: null`.
 
+`agents[].skills` holds base skill levels without Mindscape bonuses. The keys are `basic`, `special`, `dodge`, `chain`, and `assist`, with levels 1 through 12, and `core`, where 1 is the unupgraded core skill and 7 is level F. A skill type the tool does not recognize appears as `type_N`. Snapshots from profiles without skill data have an empty object.
+
 A disc has `template_id`, `set_id`, `set_key`, `set_name_zh`, `set_name_en`, `slot`, `rarity`, and `level`. `main_stat` and each element of `sub_stats` have a stable stats `key`, a numeric `property_id`, and Chinese and English display names. `value` uses percent units when `is_percent` is true. For example, a value of `24.0` represents 24%. `add_value` retains the wire roll count, which includes the initial roll. `rolls` counts upgrades on a substat. Numeric property IDs and archive stat keys remain available independently of display labels.
 
 Full sync replaces the corresponding category. Deltas update an existing baseline or build a partial snapshot. Switching accounts clears the previous account's inventory in that output directory. Use separate directories if you need to retain multiple accounts.

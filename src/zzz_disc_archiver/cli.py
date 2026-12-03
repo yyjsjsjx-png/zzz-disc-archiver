@@ -49,6 +49,15 @@ def _json(value: Any) -> None:
     print(json.dumps(value, ensure_ascii=False), flush=True)
 
 
+def _profile_dir(args: argparse.Namespace) -> Path:
+    profile = getattr(args, "profile", None)
+    if profile is None:
+        return _PROFILE_DIR
+    if not (profile / "datamine.json").is_file() or not (profile / "nap.json").is_file():
+        raise ValueError(t("协议目录缺少 datamine.json 或 nap.json。", "The profile directory lacks datamine.json or nap.json."))
+    return profile
+
+
 class _Reporter:
     def __init__(self, machine: bool) -> None:
         self.machine = machine
@@ -151,7 +160,7 @@ class _ArchiveRun:
         self.out = args.out
         self.reporter = reporter
         self.live = live
-        self.decoder = ZzzProtocolDecoder(_PROFILE_DIR, seeds=dict(args.seed), region=args.region)
+        self.decoder = ZzzProtocolDecoder(_profile_dir(args), seeds=dict(args.seed), region=args.region)
         self.archive = LiveDiscArchive(protocol_version=self.decoder.protocol_version)
         self.saved: _SavedSession | None = None
         self.active_stream: str | None = None
@@ -339,8 +348,41 @@ def _live(args: argparse.Namespace, reporter: _Reporter) -> int:
         return 0
 
 
+def _infer(args: argparse.Namespace, reporter: _Reporter) -> int:
+    from .infer import infer_profile
+
+    if args.out.exists() and any(args.out.iterdir()):
+        raise ValueError(t("输出目录已存在且不为空。", "The output directory exists and is not empty."))
+    profile = _profile_dir(args)
+    seeds = json.loads((profile / "datamine.json").read_text(encoding="utf-8-sig")).get("xorSeeds", {})
+    seeds.update(dict(args.seed))
+    result = infer_profile(args.captures, args.baseline, args.out, version=args.game_version, seeds=seeds)
+    report = result.report
+    verification = report["verification"]
+    if reporter.machine:
+        _json({"kind": "profile_inferred", "profile": str(args.out), **report})
+        return 0
+    counts = verification["counts"]
+    print(t(
+        f"已生成协议目录：{args.out}\n"
+        f"回放核对：驱动盘 {counts['discs']} · 音擎 {counts['weapons']} · 代理人 {counts['agents']} · 材料 {counts['materials']}，"
+        f"与基准一致的驱动盘 {verification['discs_matching_baseline']}，不一致 {verification['discs_differing_from_baseline']}",
+        f"Wrote the profile to {args.out}\n"
+        f"Replay check: {counts['discs']} discs · {counts['weapons']} W-Engines · {counts['agents']} agents · "
+        f"{counts['materials']} materials; {verification['discs_matching_baseline']} discs match the baseline, "
+        f"{verification['discs_differing_from_baseline']} differ",
+    ))
+    problems = {k: v for k, v in verification["consistency_problems"].items() if v}
+    if problems:
+        print(t(f"一致性问题：{problems}", f"Consistency problems: {problems}"), file=sys.stderr)
+    for item in report["unresolved"]:
+        print(t(f"未解出：{item}", f"Unresolved: {item}"), file=sys.stderr)
+    print(t("证据明细见 inference.json。", "See inference.json for the evidence."))
+    return 0
+
+
 def _seed(args: argparse.Namespace, reporter: _Reporter) -> int:
-    result = resolve_seeds(profile_dir=_PROFILE_DIR, online=args.online, game_dir=args.game_dir)
+    result = resolve_seeds(profile_dir=_profile_dir(args), online=args.online, game_dir=args.game_dir)
     if reporter.machine:
         _json({
             "source": result.source, "dispatch_version": result.dispatch_version,
@@ -391,6 +433,7 @@ def _parser() -> argparse.ArgumentParser:
         ("seed", _seed, t("查看内置或在线推导的种子", "List bundled or online-derived seeds")),
         ("schema", _schema, t("输出快照的 JSON Schema", "Print the snapshot JSON Schema")),
         ("summary", _summary, t("查看快照统计", "Summarize a saved snapshot")),
+        ("infer-profile", _infer, t("从新版本抓包和旧快照推断协议目录", "Infer a profile for a new game build from captures and an older snapshot")),
     ]
     sub = {}
     for name, handler, help_text in definitions:
@@ -399,13 +442,26 @@ def _parser() -> argparse.ArgumentParser:
         command.add_argument("--lang", choices=("en", "zh"), default=argparse.SUPPRESS, help=lang_help)
         if name != "schema":
             command.add_argument("--json", action="store_true", help=t("输出可供程序读取的 JSON", "Emit machine-readable JSON"))
+    for name in ("live", "replay", "seed", "infer-profile"):
+        sub[name].add_argument("--profile", type=Path, metavar="DIR",
+                               help=t("使用指定的协议目录（默认内置）", "Use this protocol profile directory (default: bundled)"))
+    for name in ("live", "replay", "infer-profile"):
+        sub[name].add_argument("--seed", action="append", type=_seed_arg, metavar="REGION=HEX", default=[],
+                               help=t("添加或覆盖区域种子，可重复指定", "Add or override a region seed (repeatable)"))
     for name in ("live", "replay"):
         command = sub[name]
         command.add_argument("--out", "-o", type=Path, default=Path("outputs") / name,
                              help=t("导出目录（默认 %(default)s）", "Export directory (default: %(default)s)"))
         command.add_argument("--region", help=t("仅尝试指定的服务器区域", "Try only this server region"))
-        command.add_argument("--seed", action="append", type=_seed_arg, metavar="REGION=HEX", default=[],
-                             help=t("添加或覆盖区域种子，可重复指定", "Add or override a region seed (repeatable)"))
+    infer = sub["infer-profile"]
+    infer.add_argument("captures", type=Path, nargs="+", metavar="CAPTURE",
+                       help=t("新版本的 PCAPNG 抓包，可多个", "PCAPNG captures from the new game build (one or more)"))
+    infer.add_argument("--baseline", type=Path, required=True, metavar="SNAPSHOT",
+                       help=t("更新前导出的同一账号 snapshot.json", "snapshot.json of the same account exported before the update"))
+    infer.add_argument("--out", "-o", type=Path, required=True, metavar="DIR",
+                       help=t("新协议目录（须不存在或为空）", "New profile directory (must be absent or empty)"))
+    infer.add_argument("--game-version", required=True, metavar="VERSION",
+                       help=t("写入 manifest 的游戏协议版本，如 3.5", "Game protocol version for the manifest, such as 3.5"))
     sub["live"].add_argument("--record", type=Path, metavar="FILE", help=t("录制到新的 PCAPNG 文件", "Record to a new PCAPNG file"))
     sub["replay"].add_argument("file", type=Path, metavar="FILE")
     sub["seed"].add_argument("--online", action="store_true", help=t("从官方网关推导种子", "Derive seeds from official gateways"))

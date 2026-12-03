@@ -1,41 +1,56 @@
 # Maintaining game protocol profiles
 
-The active profile in v0.1.0 is `zzz-3.4`. Anyone with a checkout can update the bundled game data, test with their own client, and submit the changes.
+The active profile in v0.1.0 is `zzz-3.4`. The game updates about every six weeks. Each update renumbers commands and protobuf fields, renames every message, and re-rolls the per-field XOR values. The initial seeds, the session-key scheme, and your inventory carry over. A disc keeps its instance ID, template, level, and stats.
 
-If maintenance on the original repository pauses, fork the source and continue from a known working commit. Keep the license and third-party notices, record the protocol asset sources, and share the verification from your fork. The commands below use paths relative to the source checkout.
+This guide covers updating the profile from your own captures and your previous export. Upstream projects can serve as an optional cross-check, but the update does not depend on them. Keep the license and third-party notices when you continue the project in a fork. [Third-party notices](../THIRD_PARTY_NOTICES.md)
+
+## Where each piece comes from
+
+| File under `src/zzz_disc_archiver/assets/` | Changes per update | Source without upstream data |
+| --- | --- | --- |
+| `profiles/<profile>/datamine.json`, `nap.json` | Yes | `infer-profile` derives command IDs, field numbers, and XOR values from your captures, using a snapshot exported before the update as known plaintext. |
+| `xorSeeds` in `datamine.json` | Sometimes | `seed --online` derives them from the installed client and the official dispatch service. [Seed derivation](seed-derivation.md) |
+| `profiles/<profile>/manifest.json` | Yes | Set `version` to the game protocol version. Exports and resume caches use it as `protocol_version`. |
+| `catalog.json`, `disc_sets.json`, `stat_map.json` | When new content arrives | New sets decode as `Unknown set (ID)`. Add names and stable keys by hand. |
+| `client_key.xml`, `ec2b_tables.json` | Not so far | Shared client protocol resources. If a login with the correct seeds still fails to decrypt, the encryption has changed. That case needs reverse engineering and is outside this workflow. |
+
+The upstream [zzz_packet_capture](https://github.com/AleXu224/zzz_packet_capture) assets are dumped from the running client with GracefulDumper. When they exist for the new build, you can compare them with the inferred mapping.
+
+## Before the update
+
+Run `live` once on the current build and let it receive the full inventory at login. Keep a copy of the resulting `snapshot.json` with `complete: true`. That snapshot is the baseline for the next update. It must come from the same account.
 
 ## Update the profile
 
-Start with the [upstream protocol assets](https://github.com/AleXu224/zzz_packet_capture/tree/6d34a668634148f341d9e52ccd696478d4f89457/assets). Find the upstream revision for the intended game build, compare it with the current profile, and record the commit and local verification in the change. The bundled profile also contains locally verified mappings, so review the diff before replacing files. [Third-party notices](../THIRD_PARTY_NOTICES.md)
-
-| File under `src/zzz_disc_archiver/assets/` | What to check |
-| --- | --- |
-| `profiles/<profile>/manifest.json` | Set `version` to the tested game protocol version. Exports and resume caches use this value as `protocol_version`. |
-| `profiles/<profile>/datamine.json` | Initial seeds in `xorSeeds`, command IDs, and field mappings for login, full inventory, and incremental sync. |
-| `profiles/<profile>/nap.json` | Protobuf definitions, including command and field numbers, types, and any field XOR values. Keep these aligned with `datamine.json`. |
-| `client_key.xml`, `ec2b_tables.json` | Shared client protocol resources. Update them if the matching upstream resources and local tests establish a change. |
-| `catalog.json`, `disc_sets.json`, `stat_map.json` | Disc templates, stat scaling, stable IDs, and display labels. Update entries for new sets or stats when needed. |
-
-For a seed change, derive a candidate from the updated client and try it with `--seed REGION=HEX`. A successful login and matching inventory replay support updating just that entry in `xorSeeds`. If the login succeeds but full inventory or deltas decode incorrectly, check command IDs and protobuf fields against the new build. [Seed derivation](seed-derivation.md)
-
-Activate the checked directory with `DEFAULT_PROFILE` in [paths.py](../src/zzz_disc_archiver/paths.py) and ship the one current profile. Keep native JSON and CSV semantics stable when updating wire data. Change the snapshot schema version only for a breaking change to that output contract. [Snapshot schema](schema.md)
-
-## Validate before handing it off
-
-Run these commands from the repository root. Run `live` from an elevated 64-bit Windows terminal and use fresh paths for the capture and outputs.
+Run these commands from the repository root. Run `live` from an elevated 64-bit Windows terminal. Live capture records packets even when the current profile cannot decode the new build.
 
 ~~~powershell
 uv sync
+uv run zzz-disc-archiver seed --online
+uv run zzz-disc-archiver live --out outputs/probe --record work/new-build.pcapng
+uv run zzz-disc-archiver infer-profile work/new-build.pcapng --baseline baseline/snapshot.json --out src/zzz_disc_archiver/assets/profiles/zzz-3.5 --game-version 3.5
+~~~
+
+1. Compare `seed --online` with the bundled seeds. Pass any changed seed to `infer-profile` with `--seed REGION=HEX`.
+2. Start the capture before logging in and wait for the full sync. Then lock and unlock a disc, equip and unequip a disc, level up or equip a W-Engine, and spend a material. Dismantle a disc and a W-Engine if you want deletions covered. Each action supplies evidence for one incremental-sync path.
+3. Run `infer-profile`. It accepts several captures, so you can add a second session for missing actions. It writes `manifest.json`, `datamine.json`, a minimal `nap.json`, and `inference.json` with the evidence, then decodes the captures with the new profile. Check that no consistency problems are reported and that the disc counts match the game.
+4. Review `unresolved` in `inference.json`. Missing incremental paths name the action that would cover them. Optional fields stay unmapped when the baseline offers no evidence, such as `is_new` when no disc is marked new. The tool reports ambiguity instead of guessing.
+5. Set `DEFAULT_PROFILE` in [paths.py](../src/zzz_disc_archiver/paths.py) and ship the one current profile. Before switching, any command can try the new profile with `--profile DIR`.
+
+Keep native JSON and CSV semantics stable. Change the snapshot schema version only for a breaking change to that output contract. [Snapshot schema](schema.md)
+
+## Validate before handing it off
+
+~~~powershell
 uv run pytest
-uv run zzz-disc-archiver live --out outputs/profile-live --record work/profile-check.pcapng --json
-uv run zzz-disc-archiver replay work/profile-check.pcapng --out outputs/profile-replay --json
+uv run zzz-disc-archiver replay work/new-build.pcapng --out outputs/profile-replay --json
 uv run zzz-disc-archiver summary outputs/profile-replay/snapshot.json --json
 uv run zzz-disc-archiver schema
 uv run zzz-disc-archiver --version
 ~~~
 
-1. Start capture before logging into your own game account. Wait for `session_ready` and `discs_full` in the inventory events. Confirm the region, `complete: true`, and the `last_full_sync` entries for the full replies captured.
-2. Toggle a disc lock and equip or unequip a disc. Confirm the corresponding disc and agent deltas, and compare the recorded flags and equipment links with the game. Check any W-Engine or material messages touched by the change against a known in-game value. Stop the capture and replay it into a fresh directory. Confirm live and replay agree on the final inventory, IDs, and counts.
-3. Verify `protocol_version` matches the profile manifest and `schema_version` matches the output of `schema`. Check `generator` against the tool's `--version`. Use the verified source commit for a community release. For an optional local [Windows build](../README.md#build-a-windows-executable), compare `--version`, `schema`, and replay output with the source run.
+1. Confirm the region, `complete: true`, and the `last_full_sync` entries. Compare a few discs, W-Engines, agent skill levels, and equipment links with the game.
+2. Confirm that the lock, equip, and level changes from the capture appear in the replayed snapshot.
+3. Verify that `protocol_version` matches the profile manifest and `schema_version` matches the output of `schema`. Check `generator` against `--version`. For an optional local [Windows build](../README.md#build-a-windows-executable), compare `--version`, `schema`, and replay output with the source run.
 
-Record the client build and channel, region, upstream commit, and the handshake, full-sync, and delta evidence in the change. Version 3.4 has real CN capture evidence and a synthetic Asia test. Report other regions and channels according to the evidence available for that build, including Bilibili. Use synthetic fixtures for public tests. Keep PCAPNG files, inventory exports, session caches, and account identifiers local.
+Record the client build and channel, region, and the `inference.json` summary in the change. Version 3.4 has real CN capture evidence and a synthetic Asia test. Report other regions and channels according to the evidence available for that build, including Bilibili. Use synthetic fixtures for public tests. Keep PCAPNG files, inventory exports, session caches, and account identifiers local.

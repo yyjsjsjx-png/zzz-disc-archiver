@@ -105,6 +105,14 @@ class AgentItem(BaseModel):
     mindscape: int = 0
     weapon_uid: str | None = None
     equips: dict[str, str] = Field(default_factory=dict, description="slot ('1'..'6') -> disc uid")
+    skills: dict[str, int] = Field(
+        default_factory=dict,
+        description=(
+            "Base skill levels without Mindscape bonuses: basic, special, dodge, chain, assist (1..12) "
+            "and core (1..7, where 1 is the unupgraded core skill and 7 is level F). "
+            "Unrecognized skill types appear as 'type_N'."
+        ),
+    )
 
 
 class Snapshot(BaseModel):

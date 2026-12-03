@@ -25,12 +25,13 @@ Start the capture before you log in, then enter the game for a full disc sync. T
 | `seed --online --game-dir DIR` | Derive seeds through the official dispatch service for the installed client. |
 | `schema` | Print the snapshot's JSON Schema. |
 | `summary SNAPSHOT --json` | Read inventory counts and sync status without starting capture. |
+| `infer-profile CAPTURE --baseline SNAPSHOT --out DIR --game-version V` | Build a protocol profile for a new game build from your captures and a snapshot exported before the update. |
 
-`live` and `replay` accept `--region REGION` and repeatable `--seed REGION=HEX` overrides. `--lang en` and `--lang zh` set the CLI and CSV language. [Seed derivation](docs/seed-derivation.md)
+`live` and `replay` accept `--region REGION` and repeatable `--seed REGION=HEX` overrides. `live`, `replay`, `seed`, and `infer-profile` accept `--profile DIR` to use a profile other than the bundled one. `--lang en` and `--lang zh` set the CLI and CSV language. [Seed derivation](docs/seed-derivation.md)
 
 ## Exports
 
-- `snapshot.json` is the versioned inventory export for scripts and agents. It includes Drive Discs, W-Engines, agents, materials, game identifiers, localized labels, and sync status.
+- `snapshot.json` is the versioned inventory export for scripts and agents. It includes Drive Discs, W-Engines, agents with skill levels, materials, game identifiers, localized labels, and sync status.
 - `discs.csv` provides one row per drive disc with localized labels. Use the JSON snapshot for typed stats, stable keys, and relationships across inventory categories.
 
 Use `schema` to obtain the JSON Schema and `summary SNAPSHOT --json` to check whether the current account has a full disc baseline.
@@ -50,6 +51,6 @@ Running the executable without arguments starts live capture and may show a UAC 
 
 ## Community maintenance
 
-Use the version-update guide to refresh a game profile, verify the result, or continue the project in a fork. [Maintaining game protocol profiles](docs/maintaining-profiles.md)
+Each game update reshuffles the protocol. `infer-profile` rebuilds the profile from your own captures, using the snapshot you exported before the update as known plaintext, so updates do not depend on upstream data. The guide covers the process, verification, and continuing the project in a fork. [Maintaining game protocol profiles](docs/maintaining-profiles.md)
 
 [MIT license](LICENSE) · [Third-party notices](THIRD_PARTY_NOTICES.md)

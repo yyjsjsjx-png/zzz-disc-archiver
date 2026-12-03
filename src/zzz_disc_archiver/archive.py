@@ -27,6 +27,20 @@ _FULL_SYNC_KEYS = {
     "materials_full": "materials",
 }
 _DELTA_KINDS = {"discs_delta", "agents_delta", "weapons_delta", "materials_delta"}
+# Server skill type -> stable snapshot key.
+SKILL_NAMES: dict[int, str] = {0: "basic", 1: "special", 2: "dodge", 3: "chain", 5: "core", 6: "assist"}
+SKILL_TYPES: dict[str, int] = {name: skill_type for skill_type, name in SKILL_NAMES.items()}
+
+
+def skill_name(skill_type: int) -> str:
+    return SKILL_NAMES.get(skill_type, f"type_{skill_type}")
+
+
+def skill_type(name: str) -> int | None:
+    if name in SKILL_TYPES:
+        return SKILL_TYPES[name]
+    prefix, _, number = name.partition("_")
+    return int(number) if prefix == "type" and number.isdecimal() else None
 _CSV_HEADERS = {
     "en": (
         "uid", "Set", "Slot", "Rarity", "Level", "Locked", "Discarded", "NEW",
@@ -374,6 +388,7 @@ class LiveDiscArchive:
             mindscape=int(raw.get("mindscape", 0)),
             weapon_uid=str(weapon_uid) if weapon_uid else None,
             equips={str(eq["slot"]): str(eq["uid"]) for eq in raw.get("equips", [])},
+            skills={skill_name(int(sk["type"])): int(sk["level"]) for sk in raw.get("skills", [])},
         )
 
     def _build_disc(self, raw: dict[str, Any], now_iso: str) -> DiscItem | None:
