@@ -6,7 +6,7 @@ v0.1.0 启用的协议目录是 `zzz-3.4`。社区维护者可从源码更新内
 
 ## 更新协议资料
 
-从[上游协议资源](https://github.com/AleXu224/zzz_packet_capture/tree/f86c1876ae03b2ffe6ccd4b043a944d11c8dfb8d/assets)入手，找到与目标游戏构建对应的上游提交，对照当前资料逐项检查，并在变更说明中记录来源和本地验证结果。当前资料包含本地验证过的映射，替换文件前先看差异。另见[第三方声明](../THIRD_PARTY_NOTICES.md)。
+从[上游协议资源](https://github.com/AleXu224/zzz_packet_capture/tree/6d34a668634148f341d9e52ccd696478d4f89457/assets)入手，找到与目标游戏构建对应的上游提交，对照当前资料逐项检查，并在变更说明中记录来源和本地验证结果。当前资料包含本地验证过的映射，替换文件前先看差异。另见[第三方声明](../THIRD_PARTY_NOTICES.md)。
 
 | `src/zzz_disc_archiver/assets/` 下的文件 | 检查项 |
 | --- | --- |

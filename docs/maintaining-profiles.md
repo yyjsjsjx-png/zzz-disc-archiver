@@ -6,7 +6,7 @@ If maintenance on the original repository pauses, fork the source and continue f
 
 ## Update the profile
 
-Start with the [upstream protocol assets](https://github.com/AleXu224/zzz_packet_capture/tree/f86c1876ae03b2ffe6ccd4b043a944d11c8dfb8d/assets). Find the upstream revision for the intended game build, compare it with the current profile, and record the commit and local verification in the change. The bundled profile also contains locally verified mappings, so review the diff before replacing files. [Third-party notices](../THIRD_PARTY_NOTICES.md)
+Start with the [upstream protocol assets](https://github.com/AleXu224/zzz_packet_capture/tree/6d34a668634148f341d9e52ccd696478d4f89457/assets). Find the upstream revision for the intended game build, compare it with the current profile, and record the commit and local verification in the change. The bundled profile also contains locally verified mappings, so review the diff before replacing files. [Third-party notices](../THIRD_PARTY_NOTICES.md)
 
 | File under `src/zzz_disc_archiver/assets/` | What to check |
 | --- | --- |
