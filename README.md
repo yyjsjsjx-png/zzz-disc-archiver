@@ -31,7 +31,7 @@ Start the capture before you log in, then enter the game for a full disc sync. T
 
 ## Exports
 
-- `snapshot.json` is the versioned inventory export for scripts and agents. It includes Drive Discs, W-Engines, agents with skill levels, materials, game identifiers, localized labels, and sync status.
+- `snapshot.json` is the versioned inventory export for scripts and agents. It includes Drive Discs, W-Engines, agents with skill levels and potential, the field team's stat panels, materials, game identifiers, localized labels, and sync status.
 - `discs.csv` provides one row per drive disc with localized labels. Use the JSON snapshot for typed stats, stable keys, and relationships across inventory categories.
 
 Use `schema` to obtain the JSON Schema and `summary SNAPSHOT --json` to check whether the current account has a full disc baseline.

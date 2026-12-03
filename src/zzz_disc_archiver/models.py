@@ -96,6 +96,23 @@ class WeaponItem(BaseModel):
     equipped_agent_id: int | None = None
 
 
+class AgentPotential(BaseModel):
+    """Potential awakening (潜能觉醒), available to some agents."""
+
+    id: int = Field(description="Potential stage id; look up its effect in the game's potential data")
+    level: int | None = Field(default=None, description="Stage 1..6 (I..VI), derived as id - agent_id * 100 + 1")
+    active: bool = Field(description="The in-game 'activate potential' toggle")
+
+
+class TeamPanelMember(BaseModel):
+    """Server-computed stat panel of one member of the active field (exploration) team."""
+
+    agent_id: int
+    stats: dict[str, int] = Field(
+        description="Game property id -> raw server value (percentages in basis points, energy regen x100)",
+    )
+
+
 class AgentItem(BaseModel):
     """Agent progress and equipment."""
 
@@ -113,6 +130,7 @@ class AgentItem(BaseModel):
             "Unrecognized skill types appear as 'type_N'."
         ),
     )
+    potential: AgentPotential | None = None
 
 
 class Snapshot(BaseModel):
@@ -144,3 +162,7 @@ class Snapshot(BaseModel):
     weapons: list[WeaponItem] = Field(default_factory=list)
     agents: list[AgentItem] = Field(default_factory=list)
     materials: dict[str, int] = Field(default_factory=dict, description="item id -> count")
+    team_panels: list[TeamPanelMember] = Field(
+        default_factory=list,
+        description="Stat panels of the active field team as last sent by the server (login or team change)",
+    )

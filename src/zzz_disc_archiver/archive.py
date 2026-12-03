@@ -15,7 +15,9 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 from typing import Any, Literal
 
-from .models import SCHEMA_VERSION, AgentItem, DiscItem, DiscSetInfo, Snapshot, StatDetail, WeaponItem
+from .models import (
+    SCHEMA_VERSION, AgentItem, AgentPotential, DiscItem, DiscSetInfo, Snapshot, StatDetail, TeamPanelMember, WeaponItem,
+)
 from .paths import ASSETS_DIR
 
 _Rarity = Literal["S", "A", "B", "UNKNOWN"]
@@ -25,6 +27,7 @@ _FULL_SYNC_KEYS = {
     "agents_full": "agents",
     "weapons_full": "weapons",
     "materials_full": "materials",
+    "team_panel": "team_panel",
 }
 _DELTA_KINDS = {"discs_delta", "agents_delta", "weapons_delta", "materials_delta"}
 # Server skill type -> stable snapshot key.
@@ -198,6 +201,7 @@ class LiveDiscArchive:
         self.weapons: dict[str, WeaponItem] = {}
         self.agents: dict[int, AgentItem] = {}
         self.materials: dict[str, int] = {}
+        self.team_panels: list[TeamPanelMember] = []
         self.last_full_sync: dict[str, str] = {}
         self.complete = False
         self.updated_at = datetime.now().astimezone()
@@ -212,6 +216,7 @@ class LiveDiscArchive:
             self.weapons.clear()
             self.agents.clear()
             self.materials.clear()
+            self.team_panels = []
             self.last_full_sync.clear()
             self.complete = False
             self.updated_at = datetime.now().astimezone()
@@ -229,6 +234,7 @@ class LiveDiscArchive:
             self.weapons = {weapon.uid: weapon.model_copy() for weapon in snap.weapons}
             self.agents = {agent.id: agent.model_copy(deep=True) for agent in snap.agents}
             self.materials = dict(snap.materials)
+            self.team_panels = [member.model_copy(deep=True) for member in snap.team_panels]
             self.last_full_sync = dict(snap.last_full_sync)
             self.complete = snap.complete
             self.updated_at = snap.updated_at
@@ -278,6 +284,13 @@ class LiveDiscArchive:
         return {"kind": event["kind"], "account_changed": account_changed}
 
     def _apply_inventory_event(self, kind: str, event: dict[str, Any], now_iso: str) -> dict[str, Any]:
+        if kind == "team_panel":
+            self.team_panels = [
+                TeamPanelMember(agent_id=int(m["agent_id"]), stats={str(k): int(v) for k, v in m["stats"].items()})
+                for m in event.get("members", [])
+            ]
+            return {"kind": kind, "members": [m.agent_id for m in self.team_panels]}
+
         if kind == "discs_full":
             items = {}
             for raw in event.get("discs", []):
@@ -389,6 +402,7 @@ class LiveDiscArchive:
             weapon_uid=str(weapon_uid) if weapon_uid else None,
             equips={str(eq["slot"]): str(eq["uid"]) for eq in raw.get("equips", [])},
             skills={skill_name(int(sk["type"])): int(sk["level"]) for sk in raw.get("skills", [])},
+            potential=_potential(agent_id, raw),
         )
 
     def _build_disc(self, raw: dict[str, Any], now_iso: str) -> DiscItem | None:
@@ -480,6 +494,7 @@ class LiveDiscArchive:
                 weapons=[weapon.model_copy() for weapon in weapons],
                 agents=[agent.model_copy(deep=True) for agent in agents],
                 materials=dict(self.materials),
+                team_panels=[member.model_copy(deep=True) for member in self.team_panels],
             )
 
     def export_all(
@@ -498,6 +513,18 @@ class LiveDiscArchive:
             atomic_write_text(paths["csv"], csv_text, encoding="utf-8-sig")
             atomic_write_text(paths["snapshot_json"], snapshot_text)
             return paths
+
+
+def _potential(agent_id: int, raw: dict[str, Any]) -> AgentPotential | None:
+    potential_id = int(raw.get("potential_id") or 0)
+    if potential_id <= 0:
+        return None
+    stage = potential_id - agent_id * 100
+    return AgentPotential(
+        id=potential_id,
+        level=stage + 1 if 0 <= stage < 100 else None,
+        active=bool(raw.get("potential_active")),
+    )
 
 
 def _uid_sort_key(uid: str) -> int:

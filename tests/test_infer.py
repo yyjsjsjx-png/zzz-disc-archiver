@@ -30,7 +30,7 @@ _LAYOUT = {
     "Stat": ["key", "base_value", "add_value"],
     "Weapon": ["id", "uid", "level", "phase", "modification", "exp", ("locked", "bool"), ("is_new", "bool")],
     "Agent": ["id", "level", "promotion", "weaponUid", "mindscape", ("skills", "Skill*"),
-              ("dressed_equips", "Equip*"), "unused"],
+              ("dressed_equips", "Equip*"), "unused", "potentialId", ("potentialActive", "bool")],
     "Skill": ["skill_type", "level"],
     "Equip": ["uid", "slot"],
     "Material": ["id", "count"],
@@ -38,12 +38,18 @@ _LAYOUT = {
     "WeaponRsp": [("weapons", "Weapon*"), ("retcode", "int")],
     "AvatarRsp": [("agents", "Agent*")],
     "ItemRsp": [("materials", "Material*"), ("currencies", "Material*")],
-    "Sync": [("itemSync", "ItemSync"), ("avatarSync", "AvatarSync"), ("misc", "int")],
+    "Sync": [("itemSync", "ItemSync"), ("avatarSync", "AvatarSync"), ("misc", "int"), ("teamSync", "TeamSync")],
     "ItemSync": [("discUpserts", "Disc*"), ("discDeletes", "packed"), ("weaponUpserts", "Weapon*"),
                  ("weaponDeletes", "packed"), ("materialUpserts", "Material*")],
     "AvatarSync": [("avatarUpserts", "Agent*")],
+    "TeamRsp": [("members", "TeamMember*"), ("retcode", "int")],
+    "TeamMember": ["agentId", ("holder", "TeamHolder"), "unused"],
+    "TeamHolder": [("stats", "StatEntry*"), "level"],
+    "TeamSync": [("members", "TeamMember*")],
+    # Protobuf map entries always use fields 1 and 2 without XOR.
+    "StatEntry": [("key", "map"), ("value", "map")],
 }
-_COMMANDS = ["Token", "EquipRsp", "WeaponRsp", "AvatarRsp", "ItemRsp", "Sync"]
+_COMMANDS = ["Token", "EquipRsp", "WeaponRsp", "AvatarRsp", "ItemRsp", "Sync", "TeamRsp"]
 
 
 def _varint(value):
@@ -64,13 +70,15 @@ def _build_profile(rng):
     cmds = dict(zip(_COMMANDS, rng.sample(range(1000, 9999), len(_COMMANDS))))
     nap = {}
     for name, fields in _LAYOUT.items():
-        numbers = rng.sample(range(1, 16), len(fields))
+        numbers = [1, 2] if name == "StatEntry" else rng.sample(range(1, 16), len(fields))
         specs = []
         for number, spec in zip(numbers, fields):
             fname, kind = (spec, "int") if isinstance(spec, str) else spec
             entry = {"number": number, "name": fname, "repeated": kind.endswith("*") or kind == "packed",
                      "is_native_type": not kind[0].isupper(), "is_enum": False, "xor_value": 0}
-            if kind == "int":
+            if kind == "map":
+                entry.update(type="uint32")
+            elif kind == "int":
                 entry.update(type="uint32", xor_value=rng.randrange(16384))
             elif kind in ("bool", "string"):
                 entry.update(type=kind)
@@ -104,7 +112,12 @@ def _build_profile(rng):
         | nums("ItemSync", ["discUpserts", "discDeletes", "weaponUpserts", "weaponDeletes", "materialUpserts"])
         | nums("AvatarSync", ["avatarUpserts"]),
         "agentData": {"agents": num("AvatarRsp", "agents")},
-        "agentInfo": nums("Agent", ["id", "level", "promotion", "weaponUid", "mindscape", "skills", "dressed_equips"]),
+        "agentInfo": nums("Agent", ["id", "level", "promotion", "weaponUid", "mindscape", "skills", "dressed_equips",
+                                    "potentialId", "potentialActive"]),
+        "cmdTeamPanelScRsp": cmds["TeamRsp"],
+        "teamPanel": {"members": [num("TeamRsp", "members")], "agentId": num("TeamMember", "agentId"),
+                      "stats": [num("TeamMember", "holder"), num("TeamHolder", "stats")]},
+        "teamPanelSync": [num("Sync", "teamSync"), num("TeamSync", "members")],
         "agentSkill": nums("Skill", ["skill_type", "level"]),
         "agentEquip": nums("Equip", ["uid", "slot"]),
         "equipData": {"discs": num("EquipRsp", "discs")},
@@ -177,6 +190,9 @@ def _inventory(rng):
             "mindscape": rng.randrange(0, 7), "weaponUid": weapons[i]["uid"], "unused": 7,
             "skills": [{"skill_type": t, "level": rng.randrange(1, 8 if t == 5 else 13)} for t in (0, 1, 2, 3, 5, 6)],
             "dressed_equips": equips,
+            # Four agents have potential awakening, with the toggle both on and off.
+            "potentialId": agent_id * 100 + rng.randrange(0, 6) if i < 4 else 0,
+            "potentialActive": i < 4 and i % 2 == 0,
         })
     materials = [{"id": 100000 + 37 * i, "count": rng.randrange(1, 5000)} for i in range(30)]
     return discs, weapons, agents, materials
@@ -196,6 +212,13 @@ def _write_capture(path, nap, rng, extra_bodies=None, *, sync_delay=0):
     session_pad = xor_pad(SERVER_KEY ^ client_random_key(TIMESTAMP), session=True)
     new_disc = dict(discs[-1], uid=99_001, is_new=True, level=0)
     upgraded = dict(discs[0], level=min(15, discs[0]["level"] + 3))
+    stat_keys = sorted(GameCatalog().stat_map)
+
+    def panel(agent):
+        keys = [111, 121, 131, 201, 211, *rng.sample(stat_keys, 6)]
+        return {"agentId": agent["id"], "unused": 9, "holder": {
+            "level": agent["level"], "stats": [{"key": k, "value": rng.randrange(1, 20000)} for k in keys],
+        }}
     bodies = [
         ("Token", {"uid": PLAYER_UID, "retcode": 0, "server_key": _encrypted_server_key()},
          xor_pad(SEED, session=False)),
@@ -203,6 +226,8 @@ def _write_capture(path, nap, rng, extra_bodies=None, *, sync_delay=0):
         ("EquipRsp", {"discs": discs, "retcode": 1}, session_pad),
         ("ItemRsp", {"materials": materials, "currencies": [{"id": 10, "count": 999}]}, session_pad),
         ("AvatarRsp", {"agents": agents}, session_pad),
+        ("TeamRsp", {"members": [panel(a) for a in agents[:3]], "retcode": 4}, session_pad),
+        ("Sync", {"teamSync": {"members": [panel(a) for a in agents[3:]]}}, session_pad),
         ("Sync", {"itemSync": {"discUpserts": [new_disc, upgraded], "discDeletes": [discs[-2]["uid"]],
                                "weaponUpserts": [dict(weapons[2], level=20)], "weaponDeletes": [weapons[-1]["uid"]],
                                "materialUpserts": [dict(materials[0], count=1)]},

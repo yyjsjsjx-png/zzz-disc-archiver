@@ -7,15 +7,20 @@ Run `zzz-disc-archiver schema` to generate the JSON Schema (Draft 2020-12) for `
 | `schema_version`, `generator`, `protocol_version` | Schema version, tool/version label, and game protocol profile version. |
 | `player_uid`, `region` | Player ID and detected server region. Empty strings mean unknown. |
 | `updated_at` | Time the archive last applied an update. |
-| `last_full_sync` | ISO 8601 times keyed by `discs`, `agents`, `weapons`, or `materials`. Categories without an observed full sync are absent. |
+| `last_full_sync` | ISO 8601 times keyed by `discs`, `agents`, `weapons`, `materials`, or `team_panel`. Categories without an observed full sync are absent. |
 | `complete` | The current account has an observed full drive disc baseline, including an empty full list. This flag describes the disc baseline. A gap or a pause can leave newer inventory changes unobserved. |
 | `total_discs`, `s_rank_count`, `lv15_count`, `locked_count`, `discarded_count` | Drive disc counts. `lv15_count` counts level-15 S-rank discs. |
 | `agents_count`, `weapons_count`, `materials_count` | Counts of agents, W-Engine instances, and material types present in the archive. |
 | `discs`, `weapons`, `agents`, `materials` | Inventory collections. `materials` maps string item IDs to quantities. |
+| `team_panels` | Stat panels of the active field team, the party used for free exploration, as last sent at login or on a team change. Empty until one is observed. |
 
 Drive disc and W-Engine instance IDs are decimal strings. Keep them as strings to preserve precision and compare them within an account. `agents[].equips` maps slot strings `"1"` through `"6"` to drive disc instance IDs. An unequipped disc has `equipped_agent_id: null`.
 
 `agents[].skills` holds base skill levels without Mindscape bonuses. The keys are `basic`, `special`, `dodge`, `chain`, and `assist`, with levels 1 through 12, and `core`, where 1 is the unupgraded core skill and 7 is level F. A skill type the tool does not recognize appears as `type_N`. Snapshots from profiles without skill data have an empty object.
+
+`agents[].potential` describes potential awakening for the agents that have it and is `null` otherwise. `id` is the potential stage ID, which keys the effect in the game's potential data. `level` runs from 1 (I) to 6 (VI) and is derived as `id - agent_id * 100 + 1`. `active` mirrors the in-game toggle that activates the potential effect.
+
+Each `team_panels` entry has an `agent_id` and `stats`, which maps game property IDs to the server's integer values. Three-digit IDs hold totals, such as 111 HP, 121 ATK, 131 DEF, 201 CRIT Rate, and 211 CRIT DMG. Five-digit IDs follow the disc stat scheme and hold components, such as 12101 base ATK, 12102 ATK%, and 12103 flat ATK. Rates use basis points, so 1460 means 14.6%. Energy regen is scaled by 100. Other IDs are passed through unchanged. The panel most likely belongs to the field team rather than a combat lineup. Whether it includes in-combat team buffs has not been verified against the game.
 
 A disc has `template_id`, `set_id`, `set_key`, `set_name_zh`, `set_name_en`, `slot`, `rarity`, and `level`. `main_stat` and each element of `sub_stats` have a stable stats `key`, a numeric `property_id`, and Chinese and English display names. `value` uses percent units when `is_percent` is true. For example, a value of `24.0` represents 24%. `add_value` retains the wire roll count, which includes the initial roll. `rolls` counts upgrades on a substat. Numeric property IDs and archive stat keys remain available independently of display labels.
 

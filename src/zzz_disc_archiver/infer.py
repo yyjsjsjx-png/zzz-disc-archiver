@@ -683,7 +683,171 @@ def _solve_agents(corpus: _Corpus, baseline: Snapshot, missing: list[str], exclu
         number, type_map, level_map = skill
         fields["skills"] = Mapping(number)
         result.extra["skill"] = {"skill_type": type_map, "level": level_map}
+
+    # Potential awakening: stage id and the activation toggle, present for a few agents only.
+    if any(agent.potential for _, agent in match.pairs):
+        for name, truth, bounds in (
+            ("potentialId", lambda a: a.potential.id if a.potential else 0, None),
+            ("potentialActive", lambda a: int(a.potential.active) if a.potential else 0, (0, 1)),
+        ):
+            used = {m.number for m in fields.values()}
+            candidates = [c for c in number_fields(r for r, _ in match.pairs) if c.number not in used]
+            mapping = _solve_attr(match.pairs, truth, candidates, records=match.records, bounds=bounds)
+            if mapping is None:
+                missing.append(f"agent.{name}")
+            else:
+                fields[name] = mapping
+    else:
+        missing.append("agent.potential (baseline has no potential data)")
     return result
+
+
+# --------------------------------------------------------------------------- team stat panel
+
+_PANEL_MIN_KNOWN_KEYS = 5
+
+
+@dataclass
+class _TeamLayout:
+    cmd: int
+    members: tuple[int, ...]
+    agent_id: Mapping
+    stats: tuple[int, ...]
+    member_count: int
+    agreement: int = 0
+    records: list[tuple[Record, dict[int, int]]] = field(default_factory=list)
+
+
+def _map_entry(value: bytes) -> tuple[int, int] | None:
+    record = _message_or_none(value) if value else []
+    if record is None or any(f.number not in (1, 2) or f.wire != 0 for f in record):
+        return None
+    key = next((f.value for f in record if f.number == 1), 0)
+    raw = next((f.value for f in record if f.number == 2), 0)
+    return key, raw - (1 << 64) if raw >= 1 << 63 else raw
+
+
+def _stat_maps(record: Record, path: tuple[int, ...], depth: int, out: list[tuple[tuple[int, ...], int]]) -> None:
+    """Collect ``(holder path, field)`` of map fields whose entries look like ``property id -> value``."""
+    by_number: dict[int, list[bytes]] = defaultdict(list)
+    for f in record:
+        if f.wire == 2:
+            by_number[f.number].append(f.value)
+    for number, values in by_number.items():
+        entries = [_map_entry(v) for v in values]
+        if len(values) >= _PANEL_MIN_KNOWN_KEYS and all(e is not None for e in entries):
+            out.append((path, number))
+            continue
+        if depth < 5:
+            for value in values:
+                sub = _message_or_none(value)
+                if sub is not None:
+                    _stat_maps(sub, path + (number,), depth + 1, out)
+
+
+def _walk(record: Record, path: tuple[int, ...]) -> list[Record]:
+    current = [record]
+    for number in path:
+        current = [sub for rec in current for sub in _children(rec, number)]
+    return current
+
+
+def _member_stats(member: Record, stats: tuple[int, ...]) -> dict[int, int]:
+    out: dict[int, int] = {}
+    for holder in _walk(member, stats[:-1]):
+        for f in holder:
+            if f.number == stats[-1] and f.wire == 2 and (entry := _map_entry(f.value)) is not None:
+                out[entry[0]] = entry[1]
+    return out
+
+
+def _solve_team_panel(
+    messages: list[tuple[int, bytes]],
+    baseline: Snapshot,
+    sync_cmd: int,
+    exclude_cmds: set[int],
+    missing: list[str],
+) -> tuple[_TeamLayout, tuple[int, ...] | None] | None:
+    """Find the current team's stat panels: members carrying an agent id and a property map."""
+    agent_ids = {a.id for a in baseline.agents}
+    known_keys = set(GameCatalog().stat_map) | {int(k) for m in baseline.team_panels for k in m.stats}
+    panels = {m.agent_id: {int(k): v for k, v in m.stats.items()} for m in baseline.team_panels}
+
+    holders: dict[int, set[tuple[tuple[int, ...], int]]] = defaultdict(set)
+    roots: dict[int, list[Record]] = defaultdict(list)
+    for cmd, plain in messages:
+        if cmd in exclude_cmds - {sync_cmd}:
+            continue
+        record = _message_or_none(plain)
+        if record is None:
+            continue
+        found: list[tuple[tuple[int, ...], int]] = []
+        _stat_maps(record, (), 0, found)
+        if found:
+            holders[cmd].update(found)
+            roots[cmd].append(record)
+
+    layouts: list[_TeamLayout] = []
+    for cmd, candidates in holders.items():
+        for holder, map_field in candidates:
+            for split in range(1, len(holder) + 1):
+                members_path, stats = holder[:split], holder[split:] + (map_field,)
+                members = [m for root in roots[cmd] for m in _walk(root, members_path)]
+                members = [(m, s) for m in members if len(set(s := _member_stats(m, stats)) & known_keys) >= _PANEL_MIN_KNOWN_KEYS]
+                if not members:
+                    continue
+                agent = _team_agent_field([m for m, _ in members], agent_ids, members_path + stats[:-1])
+                if agent is None:
+                    continue
+                layouts.append(_TeamLayout(cmd, members_path, agent, stats, len(members),
+                                           _panel_agreement(members, agent, panels), members))
+
+    def agrees(mapping: Mapping, members: list[tuple[Record, dict[int, int]]]) -> bool:
+        decoded = [mapping.decode(m) for m, _ in members]
+        return all(v in agent_ids for v in decoded) and len(set(decoded)) == len(decoded)
+
+    # Score each login layout together with the team-change push read through the same mapping:
+    # a coincidental agent-id mapping rarely survives a second, independent team.
+    scored: list[tuple[tuple[int, int, int, int], _TeamLayout, _TeamLayout | None]] = []
+    for login in (l for l in layouts if l.cmd != sync_cmd):
+        sync = next((s for s in layouts if s.cmd == sync_cmd and s.stats == login.stats
+                     and s.agent_id.number == login.agent_id.number and agrees(login.agent_id, s.records)), None)
+        agreement = login.agreement + (_panel_agreement(sync.records, login.agent_id, panels) if sync else 0)
+        scored.append(((agreement, int(sync is not None), login.member_count, -len(login.stats)), login, sync))
+    if not scored:
+        missing.append("teamPanel (no current-team stat panel found)")
+        return None
+    scored.sort(key=lambda item: item[0], reverse=True)
+    rank, best, sync = scored[0]
+    if any(other.cmd != best.cmd and score[:3] == rank[:3] for score, other, _ in scored[1:]):
+        missing.append("teamPanel (several messages carry equally supported stat panels)")
+        return None
+    if sync is None:
+        missing.append("teamPanelSync (switch the active team while capturing)")
+    return best, (sync.members if sync else None)
+
+
+def _panel_agreement(
+    members: list[tuple[Record, dict[int, int]]], agent: Mapping, panels: dict[int, dict[int, int]],
+) -> int:
+    """Count panel values that match the baseline's panel for the decoded agent."""
+    return sum(sum(1 for k, v in stats.items() if panels.get(agent.decode(m), {}).get(k) == v) for m, stats in members)
+
+
+def _team_agent_field(members: list[Record], agent_ids: set[int], _path: tuple[int, ...]) -> Mapping | None:
+    """The member field that names an owned agent; an unobfuscated match is preferred."""
+    best: Mapping | None = None
+    for candidate in sorted(number_fields(members), key=lambda c: c.number):
+        values = [v for m in members if (v := candidate.read(m)) is not None]
+        if len(values) != len(members):
+            continue
+        if all(v in agent_ids for v in values):
+            return Mapping(candidate.number, 0, 1.0, len(values), candidate.scalar_type)
+        if len(set(values)) >= 3:
+            for xor, matches in _match_keys(sorted(set(values)), agent_ids):
+                if matches == len(set(values)) and best is None:
+                    best = Mapping(candidate.number, xor, 1.0, matches, candidate.scalar_type)
+    return best
 
 
 def _solve_keyed_children(
@@ -989,6 +1153,8 @@ def infer_profile(
     token_uid = _solve_token_uid(sessions, baseline.player_uid)
     if token_uid is None:
         missing.append("tokenRsp.uid")
+    team = _solve_team_panel([m for s in sessions for m in s.messages], baseline, sync_cmd,
+                             full_cmds | {token_cmd}, missing)
 
     for label, entity, required in (
         ("disc", discs, _REQUIRED["disc"]),
@@ -1083,6 +1249,10 @@ def infer_profile(
             agent_fields.append(_message_field("skills", agents.fields["skills"].number, "Inferred.AgentSkill", repeated=True))
             agent_info["skills"] = agents.fields["skills"].number
             datamine["agentSkill"] = {"skill_type": skill["skill_type"].number, "level": skill["level"].number}
+        for name in ("potentialId", "potentialActive"):
+            if name in agents.fields:
+                agent_fields.append(_scalar(name, agents.fields[name]))
+                agent_info[name] = agents.fields[name].number
         nap.append(entry("Inferred.Agent", agent_fields))
         datamine["agentData"] = full_list("Inferred.GetAvatarDataScRsp", agents, "agents", "Inferred.Agent")
         datamine["cmdGetAvatarDataScRsp"] = agents.cmd
@@ -1095,15 +1265,40 @@ def infer_profile(
         datamine["cmdGetItemDataScRsp"] = materials.cmd
         datamine["materialInfo"] = {"id": materials.fields["id"].number, "count": materials.fields["count"].number}
 
+    team_sync_path: tuple[int, ...] | None = None
+    if team is not None:
+        layout, team_sync_path = team
+        # Member type, with any wrapper messages between the member and its property map.
+        member_fields = [_scalar("agentId", layout.agent_id)]
+        inner = {"number": layout.stats[-1], "name": "stats", "type": "bytes", "repeated": True,
+                 "is_native_type": True, "is_enum": False, "xor_value": 0}
+        for depth in range(len(layout.stats) - 1, 0, -1):
+            wrapper = f"Inferred.TeamMember_{'_'.join(map(str, layout.stats[:depth]))}"
+            nap.append(entry(wrapper, [inner]))
+            inner = _message_field(f"wrapper_{layout.stats[depth - 1]}", layout.stats[depth - 1], wrapper, repeated=True)
+        member_fields.append(inner)
+        nap.append(entry("Inferred.TeamMember", member_fields))
+        command("Inferred.TeamPanelScRsp", layout.cmd, {
+            layout.members: _message_field("members", layout.members[-1], "Inferred.TeamMember", repeated=True),
+        })
+        datamine["cmdTeamPanelScRsp"] = layout.cmd
+        datamine["teamPanel"] = {"members": list(layout.members), "agentId": layout.agent_id.number,
+                                 "stats": list(layout.stats)}
+        if team_sync_path:
+            datamine["teamPanelSync"] = list(team_sync_path)
+
     datamine["cmdPlayerSyncNotify"] = sync_cmd
     if sync_cmd:
         item_types = {"discUpserts": "Inferred.Disc", "weaponUpserts": "Inferred.Weapon",
                       "avatarUpserts": "Inferred.Agent", "materialUpserts": "Inferred.Material"}
-        command("Inferred.PlayerSyncNotify", sync_cmd, {
+        leaves = {
             path: _message_field(name, path[-1], item_types[name], repeated=True) if name in item_types
             else _scalar(name, Mapping(path[-1]), repeated=True)
             for name, path in sync_paths.items()
-        })
+        }
+        if team_sync_path:
+            leaves[team_sync_path] = _message_field("teamMembers", team_sync_path[-1], "Inferred.TeamMember", repeated=True)
+        command("Inferred.PlayerSyncNotify", sync_cmd, leaves)
         item_root = sync_paths["discUpserts"][0]
         agent_path = sync_paths.get("avatarUpserts")
         legacy = all(len(path) == 2 and (path[0] != item_root if name == "avatarUpserts" else path[0] == item_root)
@@ -1221,5 +1416,7 @@ def verify_profile(
         "discs_matching_baseline": same,
         "discs_differing_from_baseline": changed,
         "agents_with_skills": sum(1 for a in snap.agents if a.skills),
+        "agents_with_potential": sum(1 for a in snap.agents if a.potential),
+        "team_panel_members": len(snap.team_panels),
         "consistency_problems": problems,
     }

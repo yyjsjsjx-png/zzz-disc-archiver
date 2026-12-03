@@ -33,7 +33,7 @@ _SESSION_FILE = "last_session.json"
 _ARCHIVE_FILES = {"snapshot.json", "discs.csv", _SESSION_FILE, ".archive.lock"}
 _INVENTORY_EVENTS = {
     "discs_full", "discs_delta", "agents_full", "agents_delta",
-    "weapons_full", "weapons_delta", "materials_full", "materials_delta",
+    "weapons_full", "weapons_delta", "materials_full", "materials_delta", "team_panel",
 }
 _WARNING_TEXT = {
     "unknown_region": ("无法用已知种子解开登录响应。可更新协议资料，或传入 --seed REGION=HEX。",

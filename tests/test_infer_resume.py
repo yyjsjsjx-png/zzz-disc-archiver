@@ -15,7 +15,7 @@ SESSION_KEY = SERVER_KEY ^ client_random_key(TIMESTAMP)
 _SN_OFFSET = 16  # conv, token, cmd, frag, wnd, ts precede the KCP sequence number
 
 
-def _split(capture, login_path, resumed_path, login_messages=5):
+def _split(capture, login_path, resumed_path, login_messages=6):
     """Write the login and full sync to one file and the later sync notifies, mid-session, to another."""
     packets = list(iter_pcapng_udp(capture))
     with_login = PcapngWriter(login_path, overwrite=False)

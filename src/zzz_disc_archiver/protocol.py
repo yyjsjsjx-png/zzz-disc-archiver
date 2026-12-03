@@ -215,6 +215,7 @@ class ZzzProtocolDecoder:
         self.cmd_agents = int(self.datamine.get("cmdGetAvatarDataScRsp", 0))
         self.cmd_items = int(self.datamine.get("cmdGetItemDataScRsp", 0))
         self.cmd_sync = int(self.datamine.get("cmdPlayerSyncNotify", 0))
+        self.cmd_team = int(self.datamine.get("cmdTeamPanelScRsp", 0))
 
         self.schemas_by_name: dict[str, dict] = {
             e["name"]: e for e in entries if isinstance(e, dict) and e.get("name")
@@ -310,6 +311,7 @@ class ZzzProtocolDecoder:
             or (self.cmd_weapons > 0 and cmd == self.cmd_weapons)
             or (self.cmd_items > 0 and cmd == self.cmd_items)
             or (self.cmd_sync > 0 and cmd == self.cmd_sync)
+            or (self.cmd_team > 0 and cmd == self.cmd_team)
             or cmd in self.incremental_disc_paths
         )
 
@@ -320,6 +322,7 @@ class ZzzProtocolDecoder:
             self.cmd_weapons: "full W-Engine list",
             self.cmd_items: "full item list",
             self.cmd_sync: "live sync notify",
+            self.cmd_team: "team stat panel",
         }
         labels.pop(0, None)
         return labels.get(cmd, "")
@@ -570,6 +573,10 @@ class ZzzProtocolDecoder:
         if self.cmd_sync > 0 and cmd == self.cmd_sync:
             return self._emit_player_sync(fields, cmd, flow)
 
+        if self.cmd_team > 0 and cmd == self.cmd_team:
+            members = self._parse_team(fields, self.datamine["teamPanel"]["members"])
+            return [{"kind": "team_panel", "flow_id": flow, "cmd_id": cmd, "members": members}] if members else []
+
         if cmd in self.incremental_disc_paths:
             upserts: list[dict[str, Any]] = []
             for path in self.incremental_disc_paths[cmd]:
@@ -634,9 +641,42 @@ class ZzzProtocolDecoder:
             out.append({"kind": "materials_delta", "flow_id": flow, "cmd_id": cmd, "materials": materials_delta})
         if agents_delta:
             out.append({"kind": "agents_delta", "flow_id": flow, "cmd_id": cmd, "agents": agents_delta})
+        team_path = self.datamine.get("teamPanelSync")
+        if team_path and all(team_path) and self.datamine.get("teamPanel"):
+            members = self._parse_team(fields, team_path)
+            if members:
+                out.append({"kind": "team_panel", "flow_id": flow, "cmd_id": cmd, "members": members})
         if out:
             self.stats["incremental_sync_events"] += 1
         return out
+
+    def _parse_team(self, fields: list[Field], members_path: int | list[int]) -> list[dict[str, Any]]:
+        """Current team members with the server-computed stat panel (``property_id -> value``)."""
+        tp = self.datamine["teamPanel"]
+        stats_path = list(tp["stats"])
+        members = []
+        for member in self._walk_messages(fields, members_path):
+            agent_id = field_int(member, int(tp["agentId"]))
+            stats: dict[int, int] = {}
+            for holder in self._walk_messages(member, stats_path[:-1]) if len(stats_path) > 1 else [member]:
+                for entry in holder:
+                    if entry.number != int(stats_path[-1]):
+                        continue
+                    if isinstance(entry.value, list):  # a schema that declares the map entry type
+                        pair = entry.value
+                    elif isinstance(entry.value, (bytes, bytearray)):
+                        try:
+                            pair = parse_fields(entry.value)
+                        except ValueError:
+                            continue
+                    else:
+                        continue
+                    key = next((f.value for f in pair if f.number == 1 and f.wire == 0), 0)
+                    value = next((f.value for f in pair if f.number == 2 and f.wire == 0), 0)
+                    stats[key] = value - (1 << 64) if value >= 1 << 63 else value
+            if agent_id > 0 and stats:
+                members.append({"agent_id": agent_id, "stats": stats})
+        return members
 
     @staticmethod
     def _walk_messages(fields: list[Field], path: int | list[int]) -> list[list[Field]]:
@@ -709,6 +749,7 @@ class ZzzProtocolDecoder:
                     "level": field_int(skm, int(sk["level"])),
                 })
         wp_uid = field_int(msg, int(ai["weaponUid"]))
+        potential = field_int(msg, int(ai["potentialId"])) if ai.get("potentialId") else 0
         return {
             "id": field_int(msg, int(ai["id"])),
             "level": field_int(msg, int(ai["level"]), 1),
@@ -717,4 +758,6 @@ class ZzzProtocolDecoder:
             "weapon_uid": wp_uid if wp_uid > 0 else None,
             "equips": equips,
             "skills": skills,
+            "potential_id": potential,
+            "potential_active": field_bool(msg, int(ai["potentialActive"])) if ai.get("potentialActive") else False,
         }
