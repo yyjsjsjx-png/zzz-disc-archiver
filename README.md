@@ -48,6 +48,10 @@ uv run --with pyinstaller pyinstaller --onefile --name zzz-disc-archiver --specp
 
 Running the executable without arguments starts live capture and may show a UAC prompt. Run `live --json` from an already elevated terminal to keep the event stream in the calling process.
 
+## Community maintenance
+
+Use the version-update guide to refresh a game profile, verify the result, or continue the project in a fork. [Maintaining game protocol profiles](docs/maintaining-profiles.md)
+
 ## Related projects
 
 - Upstream protocol and packet-capture reference. [AleXu224/zzz_packet_capture](https://github.com/AleXu224/zzz_packet_capture)

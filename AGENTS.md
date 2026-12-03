@@ -2,6 +2,8 @@
 
 Use `uv sync` to create the local environment and `uv run pytest` for the tests. Source lives in `src/zzz_disc_archiver`. The bundled version 3.4 profile is under `assets/profiles/zzz-3.4` inside the package.
 
+For a game update, follow the [community profile maintenance guide](docs/maintaining-profiles.md).
+
 ## Using exports
 
 - Run `uv run zzz-disc-archiver summary SNAPSHOT --json` to read counts and sync status.

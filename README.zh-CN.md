@@ -41,6 +41,10 @@ uv run zzz-disc-archiver live --out outputs/live --lang zh
 
 可在 64 位 Windows 上用 PyInstaller 构建单文件程序，见[英文构建命令](README.md#build-a-windows-executable)。直接运行 EXE 默认进入实时抓包，可能弹出 UAC 提示。在脚本里使用 `live --json` 时，请从已提权的终端启动。
 
+## 社区维护
+
+游戏更新或原维护者不再跟进时，可按指南更新协议、核对实测结果，并在自己的 fork 中继续维护。 [游戏协议维护指南](docs/maintaining-profiles.zh-CN.md)
+
 ## 相关项目
 
 - 上游协议和抓包实现。 [AleXu224/zzz_packet_capture](https://github.com/AleXu224/zzz_packet_capture)
