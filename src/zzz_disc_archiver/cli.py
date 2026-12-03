@@ -258,6 +258,12 @@ def _replay(args: argparse.Namespace, reporter: _Reporter) -> int:
         raise ValueError(t("抓包文件不能与导出文件使用相同路径。", "The capture path collides with an export file."))
     with _output_lock(args.out):
         run = _ArchiveRun(args, reporter, live=False)
+        if args.session:
+            saved = _SavedSession.load(args.session, run.decoder.protocol_version, args.region)
+            if saved is None:
+                raise ValueError(t("会话文件与当前协议版本或区域不符。", "The session file does not match the profile version or region."))
+            run.saved = saved
+            run.decoder.resume_sessions[saved.identity] = saved.session_key
         for pkt in iter_pcapng_udp(args.file):
             run.feed(pkt)
         if not run.decoded_inventory:
@@ -356,7 +362,15 @@ def _infer(args: argparse.Namespace, reporter: _Reporter) -> int:
     profile = _profile_dir(args)
     seeds = json.loads((profile / "datamine.json").read_text(encoding="utf-8-sig")).get("xorSeeds", {})
     seeds.update(dict(args.seed))
-    result = infer_profile(args.captures, args.baseline, args.out, version=args.game_version, seeds=seeds)
+    known: dict[tuple[int, int], tuple[int, str]] = {}
+    for path in args.session:
+        data = json.loads(path.read_text(encoding="utf-8-sig"))
+        session = _SavedSession(**data)
+        if not all(type(v) is int and v >= 0 for v in (session.conv, session.token, session.session_key)):
+            raise ValueError(t("会话文件无效。", "Invalid session file."))
+        known[session.identity] = (session.session_key, session.region)
+    result = infer_profile(args.captures, args.baseline, args.out, version=args.game_version, seeds=seeds,
+                           known_sessions=known)
     report = result.report
     verification = report["verification"]
     if reporter.machine:
@@ -463,7 +477,14 @@ def _parser() -> argparse.ArgumentParser:
     infer.add_argument("--game-version", required=True, metavar="VERSION",
                        help=t("写入 manifest 的游戏协议版本，如 3.5", "Game protocol version for the manifest, such as 3.5"))
     sub["live"].add_argument("--record", type=Path, metavar="FILE", help=t("录制到新的 PCAPNG 文件", "Record to a new PCAPNG file"))
+    infer.add_argument("--session", type=Path, action="append", default=[], metavar="FILE",
+                       help=t("续接会话的 last_session.json，可重复指定；与登录抓包同一会话时不需要",
+                              "last_session.json for recordings that start after login (repeatable); "
+                              "not needed when a login capture of the same session is included"))
     sub["replay"].add_argument("file", type=Path, metavar="FILE")
+    sub["replay"].add_argument("--session", type=Path, metavar="FILE",
+                               help=t("回放登录后才开始的录制时，使用这个 last_session.json 的会话密钥",
+                                      "Session key from last_session.json for a recording that starts after login"))
     sub["seed"].add_argument("--online", action="store_true", help=t("从官方网关推导种子", "Derive seeds from official gateways"))
     sub["seed"].add_argument("--game-dir", type=Path, metavar="DIR",
                              help=t("在线推导用的游戏安装目录，可自动探测", "Game directory for online derivation (auto-detected if omitted)"))

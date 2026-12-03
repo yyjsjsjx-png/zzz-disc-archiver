@@ -32,7 +32,7 @@ uv run zzz-disc-archiver infer-profile work/new-build.pcapng --baseline baseline
 ~~~
 
 1. 对比 `seed --online` 与内置种子。有变化的种子用 `--seed REGION=HEX` 传给 `infer-profile`。
-2. 先开始录制，再登录游戏，等全量同步完成。然后锁定再解锁一张盘，穿上再卸下一张盘，升级或装备一把音擎，消耗一种材料。如果需要覆盖删除路径，再分解一张盘和一把音擎。每个操作都为一条增量同步路径提供证据。
+2. 先开始录制，再登录游戏，等全量同步完成。然后锁定再解锁一张盘，穿上再卸下一张盘，给一把音擎喂一点经验但不要升级，消耗一种材料。只更换装备的音擎不会推送音擎数据，只会更新代理人，因此覆盖不了音擎路径。如果需要覆盖删除路径，再分解一张盘和一把音擎。每个操作都为一条增量同步路径提供证据。漏做的操作可以在游戏保持登录时另录一段，把两份抓包一起传入即可，第二段会沿用第一段恢复出的会话密钥。
 3. 运行 `infer-profile`。它可以同时接收多份抓包，缺少的操作可以另录一次补上。它会写出 `manifest.json`、`datamine.json`、精简版 `nap.json`，以及记录证据的 `inference.json`，然后用新资料回放抓包做核对。请确认没有一致性问题，并且驱动盘数量与游戏一致。
 4. 查看 `inference.json` 中的 `unresolved`。缺少的增量路径会注明需要补做的操作。基准中没有证据的可选字段会保持未映射，例如基准里没有任何 NEW 标记的盘时，`is_new` 无法确定。带 `encoding_ambiguous` 的字段需要实际取值变化来区分普通 varint 和 ZigZag。报告省略抓包文件名和登录 UID 的 XOR，但仍含区域和库存汇总。
 5. 在 [paths.py](../src/zzz_disc_archiver/paths.py) 中更新 `DEFAULT_PROFILE`，发行包只带当前协议。切换之前，可以先在任何命令上用 `--profile DIR` 试用新资料。

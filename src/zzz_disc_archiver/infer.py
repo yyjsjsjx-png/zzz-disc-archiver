@@ -36,6 +36,9 @@ _MIN_SHARE = 0.6
 # A single value (the player UID) can only be matched with a bound on the XOR value.
 # Observed XOR values are below 2**14; the bound leaves a margin.
 _SINGLE_VALUE_XOR_LIMIT = 1 << 16
+# KCP sequence numbers below this start a recording at login; higher ones join a running session.
+_RESUME_SN = 1024
+_MAX_ORPHANS = 200_000
 
 Record = list[Field]
 
@@ -60,6 +63,12 @@ class _Session:
     login_timestamp: float | None = None
     pending: list[tuple[int, bytes]] = field(default_factory=list)
     messages: list[tuple[int, bytes]] = field(default_factory=list)
+    # Messages of a recording that started after login; decrypted later with a known session key.
+    orphans: list[tuple[int, bytes]] = field(default_factory=list)
+    resumed: bool = False
+    conv: int = 0
+    token: int = 0
+    source: str = ""
 
 
 def _split_message(message: bytes) -> tuple[int, bytes] | None:
@@ -90,7 +99,10 @@ def _iter_messages(paths: Iterable[Path]) -> Iterator[tuple[tuple[str, int, int]
                 if kcp_cmd != 81 or not size:
                     continue
                 session_id = (str(path), conv, token)
-                stream = streams.setdefault((*session_id, packet.direction), _KcpStream())
+                stream = streams.get((*session_id, packet.direction))
+                if stream is None:
+                    # A recording that joins an established session resumes at the next message boundary.
+                    stream = streams[(*session_id, packet.direction)] = _KcpStream(next_sn=0 if sn < _RESUME_SN else None)
                 for message in stream.push(sn, frag, chunk, packet.timestamp):
                     yield session_id, packet.direction, packet.timestamp, message
 
@@ -138,8 +150,17 @@ def _advance_session(session: _Session, cmd: int, timestamp: float, body: bytes)
     session.candidates = candidates
 
 
-def decrypt_captures(paths: Iterable[Path], seeds: dict[str, int]) -> list[_Session]:
-    """Recover login, region and session key without any message schema."""
+def decrypt_captures(
+    paths: Iterable[Path],
+    seeds: dict[str, int],
+    known_sessions: dict[tuple[int, int], tuple[int, str]] | None = None,
+) -> list[_Session]:
+    """Recover login, region and session key without any message schema.
+
+    A recording that starts after login reuses the key of the same ``(conv, token)``
+    session recovered from another capture, or one passed in ``known_sessions``
+    as ``{(conv, token): (session_key, region)}``.
+    """
     rsa_key = load_rsa_private_key()
     pads = [(region, xor_pad(seed, session=False)) for region, seed in seeds.items()]
     sessions: dict[tuple[str, int, int], _Session] = {}
@@ -150,7 +171,9 @@ def decrypt_captures(paths: Iterable[Path], seeds: dict[str, int]) -> list[_Sess
         if split is None:
             continue
         cmd, body = split
-        session = sessions.setdefault(session_id, _Session())
+        session = sessions.get(session_id)
+        if session is None:
+            session = sessions[session_id] = _Session(conv=session_id[1], token=session_id[2], source=session_id[0])
         if session.server_key is None:
             for region, pad in pads:
                 plain = xor_bytes(body, pad)
@@ -161,9 +184,25 @@ def decrypt_captures(paths: Iterable[Path], seeds: dict[str, int]) -> list[_Sess
                 session.region, session.server_key = region, server_key
                 session.token_cmd, session.token_plain = cmd, plain
                 session.login_timestamp = timestamp
+                session.orphans.clear()
                 break
+            else:
+                if len(session.orphans) < _MAX_ORPHANS:
+                    session.orphans.append((cmd, body))
             continue
         _advance_session(session, cmd, timestamp, body)
+
+    keys = dict(known_sessions or {})
+    for (_, conv, token), session in sessions.items():
+        if session.session_key is not None:
+            keys.setdefault((conv, token), (session.session_key, session.region))
+    for (_, conv, token), session in sessions.items():
+        if session.server_key is None and session.orphans and (conv, token) in keys:
+            session.session_key, session.region = keys[(conv, token)]
+            session.pad = xor_pad(session.session_key, session=True)
+            session.messages = [(c, xor_bytes(b, session.pad)) for c, b in session.orphans]
+            session.orphans = []
+            session.resumed = True
     return [session for session in sessions.values() if session.pad is not None]
 
 
@@ -850,7 +889,7 @@ def _solve_sync(
         _, cmd, paths, evidence = candidates[0]
     for name, action in (
         ("discUpserts", "lock, upgrade or equip a disc"),
-        ("weaponUpserts", "level up or equip a W-Engine"),
+        ("weaponUpserts", "level up or refine a W-Engine; equipping one only updates the agent"),
         ("materialUpserts", "spend or gain a material"),
         ("avatarUpserts", "equip or unequip a disc on an agent"),
         ("discDeletes", "dismantle a disc"),
@@ -912,17 +951,18 @@ def infer_profile(
     *,
     version: str,
     seeds: dict[str, str],
+    known_sessions: dict[tuple[int, int], tuple[int, str]] | None = None,
 ) -> InferenceResult:
     """Infer a profile from new-build captures, using a previous snapshot as known plaintext."""
     baseline = Snapshot.model_validate_json(Path(baseline_path).read_text(encoding="utf-8-sig"))
     seed_values = {region: parse_seed(value) for region, value in seeds.items()}
-    sessions = decrypt_captures(captures, seed_values)
-    if not sessions:
+    sessions = decrypt_captures(captures, seed_values, known_sessions)
+    if not any(not s.resumed for s in sessions):
         raise InferenceError(
             "No login could be decrypted. Capture from before login, and derive current seeds with "
             "`seed --online` if the initial seeds changed."
         )
-    token_cmds = {s.token_cmd for s in sessions}
+    token_cmds = {s.token_cmd for s in sessions if not s.resumed}
     if len(token_cmds) != 1:
         raise InferenceError(f"Captures disagree on the login command: {sorted(token_cmds)}")
     token_cmd = token_cmds.pop()
@@ -1102,7 +1142,7 @@ def infer_profile(
     report: dict[str, Any] = {
         "version": version,
         "capture_count": len(captures),
-        "sessions": [{"region": s.region, "messages": len(s.messages)} for s in sessions],
+        "sessions": [{"region": s.region, "messages": len(s.messages), "resumed": s.resumed} for s in sessions],
         "baseline": {
             "protocol_version": baseline.protocol_version, "discs": len(baseline.discs),
             "weapons": len(baseline.weapons), "agents": len(baseline.agents), "materials": len(baseline.materials),
@@ -1115,7 +1155,12 @@ def infer_profile(
         "sync": {"cmd": sync_cmd, "paths": sync_paths, "evidence": sync_evidence} if sync_cmd else None,
         "unresolved": missing,
     }
-    report["verification"] = verify_profile(out_dir, captures, baseline)
+    # Only recordings that joined a running session get its key; a login recording derives its own.
+    resume_keys: dict[str, dict[tuple[int, int], int]] = defaultdict(dict)
+    for s in sessions:
+        if s.resumed and s.session_key is not None:
+            resume_keys[s.source][(s.conv, s.token)] = s.session_key
+    report["verification"] = verify_profile(out_dir, captures, baseline, dict(resume_keys))
     (out_dir / "inference.json").write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     return InferenceResult(out_dir, datamine, report)
 
@@ -1123,16 +1168,28 @@ def infer_profile(
 # --------------------------------------------------------------------------- verification
 
 
-def verify_profile(profile_dir: Path, captures: list[Path], baseline: Snapshot) -> dict[str, Any]:
-    """Decode the captures with ``profile_dir`` and compare the result with the baseline."""
-    decoder = ZzzProtocolDecoder(profile_dir)
-    archive = LiveDiscArchive(protocol_version=decoder.protocol_version)
+def verify_profile(
+    profile_dir: Path,
+    captures: list[Path],
+    baseline: Snapshot,
+    resume_sessions: dict[str, dict[tuple[int, int], int]] | None = None,
+) -> dict[str, Any]:
+    """Decode the captures with ``profile_dir`` and compare the result with the baseline.
+
+    ``resume_sessions`` maps a capture path to the session keys of recordings that
+    started after login.
+    """
+    archive: LiveDiscArchive | None = None
     kinds: Counter[str] = Counter()
     for path in captures:
+        # Each recording has its own KCP position, so each gets a fresh decoder.
+        decoder = ZzzProtocolDecoder(profile_dir, resume_sessions=(resume_sessions or {}).get(str(path)))
+        archive = archive or LiveDiscArchive(protocol_version=decoder.protocol_version)
         for packet in iter_pcapng_udp(Path(path)):
             for event in decoder.feed_udp(packet.payload, packet.timestamp, packet.direction, packet.flow_id):
                 kinds[event["kind"]] += 1
                 archive.apply_event(event)
+    assert archive is not None
     snap = archive.snapshot()
     catalog = GameCatalog()
     stat_ids = set(catalog.stat_map)
