@@ -30,7 +30,7 @@ from .protocol import ZzzProtocolDecoder
 
 _PROFILE_DIR = PROFILES_DIR / DEFAULT_PROFILE
 _SESSION_FILE = "last_session.json"
-_ARCHIVE_FILES = {"snapshot.json", "discs.csv", "zod.json", _SESSION_FILE, ".archive.lock"}
+_ARCHIVE_FILES = {"snapshot.json", "discs.csv", _SESSION_FILE, ".archive.lock"}
 _INVENTORY_EVENTS = {
     "discs_full", "discs_delta", "agents_full", "agents_delta",
     "weapons_full", "weapons_delta", "materials_full", "materials_delta",
@@ -364,7 +364,8 @@ def _summary(args: argparse.Namespace, reporter: _Reporter) -> int:
 
 
 def _schema(_args: argparse.Namespace, _reporter: _Reporter) -> int:
-    _json(Snapshot.model_json_schema())
+    schema = Snapshot.model_json_schema(mode="serialization")
+    _json({"$schema": "https://json-schema.org/draft/2020-12/schema", **schema})
     return 0
 
 

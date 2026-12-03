@@ -1,4 +1,5 @@
 import base64
+import csv
 import json
 import struct
 import xml.etree.ElementTree as ET
@@ -17,7 +18,7 @@ CONV = 12
 TOKEN = 34
 PLAYER_UID = 42
 DISC_UID = 201
-DISC_ID = 31001
+DISC_ID = 31041
 
 
 def _varint(value):
@@ -75,14 +76,15 @@ def _inventory(decoder):
     disc = data["discInfo"]
     stat_schema = decoder.schemas_by_name[_spec(disc_schema, disc["mainStat"])["type"]]
     stat = data["discStat"]
-    main_stat = _uint(stat_schema, stat["key"], 111) + _uint(stat_schema, stat["base_value"], 900)
+    main_stat = _uint(stat_schema, stat["key"], 11103) + _uint(stat_schema, stat["base_value"], 550)
+    sub_stat = _uint(stat_schema, stat["key"], 12103) + _uint(stat_schema, stat["base_value"], 19)
     disc_body = b"".join([
         _uint(disc_schema, disc["uid"], DISC_UID),
         _uint(disc_schema, disc["id"], DISC_ID),
         _uint(disc_schema, disc["level"], 12),
         _uint(disc_schema, disc["locked"], 1),
         _blob(disc["mainStat"], main_stat),
-        _blob(disc["subStats"], main_stat),
+        _blob(disc["subStats"], sub_stat),
     ])
     return _blob(inventory_field, disc_body)
 
@@ -130,8 +132,8 @@ def test_detects_asia_and_decodes_full_inventory_from_pcapng(tmp_path, capsys):
     assert events[1]["session_key"] == session_key
     disc, = events[-1]["discs"]
     assert (disc["uid"], disc["id"], disc["level"], disc["locked"]) == (DISC_UID, DISC_ID, 12, True)
-    assert disc["main_stat"] == {"property_id": 111, "base_value": 900, "add_value": 1}
-    assert disc["sub_stats"] == [disc["main_stat"]]
+    assert disc["main_stat"] == {"property_id": 11103, "base_value": 550, "add_value": 1}
+    assert disc["sub_stats"] == [{"property_id": 12103, "base_value": 19, "add_value": 1}]
 
     out = tmp_path / "replay"
     assert main(["replay", str(path), "--out", str(out), "--lang", "en", "--json"]) == 0
@@ -139,9 +141,17 @@ def test_detects_asia_and_decodes_full_inventory_from_pcapng(tmp_path, capsys):
     assert (final["kind"], final["region"], final["complete"], final["total_discs"]) == (
         "replay_finished", "Asia", True, 1,
     )
-    assert (out / "snapshot.json").is_file()
-    assert (out / "discs.csv").is_file()
-    assert json.loads((out / "zod.json").read_text(encoding="utf-8"))["format"] == "ZOD"
+    snapshot = json.loads((out / "snapshot.json").read_text(encoding="utf-8"))
+    assert snapshot["schema_version"] == final["schema_version"] == "2"
+    exported, = snapshot["discs"]
+    assert (exported["uid"], exported["set_id"], exported["set_key"]) == (
+        str(DISC_UID), 31000, "woodpecker-electro",
+    )
+    assert exported["main_stat"]["key"] == "hp"
+    with (out / "discs.csv").open(encoding="utf-8-sig", newline="") as file:
+        row, = csv.DictReader(file)
+    assert (row["uid"], row["Set"], row["Main stat"]) == (str(DISC_UID), "Woodpecker Electro", "HP")
+    assert {file.name for file in out.iterdir() if file.suffix in {".json", ".csv"}} == {"snapshot.json", "discs.csv"}
 
 
 def test_resume_decodes_a_fragmented_first_message():

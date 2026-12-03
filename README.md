@@ -2,7 +2,7 @@
 
 [简体中文](README.zh-CN.md)
 
-Archive your own Zenless Zone Zero Drive Discs, W-Engines, agents, and material counts from local network traffic. The bundled protocol profile covers game version 3.4. Login detection tries the known seeds for CN, Asia, America, Europe, and TW/HK/MO. CN is tested with real captures. The international regions are experimental, and the Bilibili channel is unverified.
+Archive your own Zenless Zone Zero Drive Discs, W-Engines, agents, and material counts from local network traffic. Read the data directly or use the versioned snapshot schema and JSON event stream to build on it. The bundled protocol profile covers game version 3.4. Login detection tries the known seeds for CN, Asia, America, Europe, and TW/HK/MO. CN is tested with real captures. The international regions are experimental, and the Bilibili channel is unverified.
 
 ## Start from source
 
@@ -30,11 +30,10 @@ Start the capture before you log in, then enter the game for a full disc sync. T
 
 ## Exports
 
-- `snapshot.json` has inventory details and reported sync status. `complete: true` means a full disc list was observed for the current account.
-- `discs.csv` has one row per drive disc, with localized labels.
-- `zod.json` is an interchange export that keeps every Drive Disc and its archived set key. Snapshot JSON and CSV can be used on their own.
+- `snapshot.json` is the versioned inventory export for scripts and agents. It includes Drive Discs, W-Engines, agents, materials, game identifiers, localized labels, and sync status.
+- `discs.csv` provides one row per drive disc with localized labels. Use the JSON snapshot for typed stats, stable keys, and relationships across inventory categories.
 
-Zenless Optimizer `1.15.0+zo` imports supported sets but displays Bloodwing Nocturne and Monument of the Star as Astral Voice. Use the snapshot or CSV for accurate set names across the full 3.4 inventory. [Zenless Optimizer](https://frzyc.github.io/zenless-optimizer/)
+Use `schema` to obtain the JSON Schema and `summary SNAPSHOT --json` to check whether the current account has a full disc baseline. The reader also accepts snapshots made by the previous local build.
 
 Keep your exports, `last_session.json`, and recorded packets private. A snapshot can include player and item identifiers. The session file stores local decoding state so capture can resume. Live capture and replay run passively. `seed --online` is the command that makes network requests. [Schema and events](docs/schema.md)
 

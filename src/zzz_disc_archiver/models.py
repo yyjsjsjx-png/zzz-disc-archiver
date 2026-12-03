@@ -6,14 +6,15 @@ renames or removals bump the version.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from datetime import datetime
-from typing import Literal
+from typing import Any, Final, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from . import __version__
 
-SCHEMA_VERSION = "1"
+SCHEMA_VERSION: Final = "2"
 
 StatKey = Literal[
     "hp",
@@ -67,7 +68,6 @@ class StatDetail(BaseModel):
     key: StatKey = Field(description="Stable snake_case stat key")
     name_zh: str
     name_en: str
-    zod_key: str = Field(default="", description="Key used by the ZOD (Zenless Optimizer) format")
     value: float = Field(description="Final value; percentages are in percent units (24.0 means 24%)")
     is_percent: bool
     base_value: int = Field(default=0, description="Raw per-roll value from the server")
@@ -124,7 +124,9 @@ class AgentItem(BaseModel):
 
 
 class Snapshot(BaseModel):
-    schema_version: str = SCHEMA_VERSION
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
+
+    schema_version: Literal["2"] = SCHEMA_VERSION
     generator: str = f"zzz-disc-archiver {__version__}"
     protocol_version: str = ""
     region: str = Field(default="", description="Server region detected from the login handshake")
@@ -150,3 +152,11 @@ class Snapshot(BaseModel):
     weapons: list[WeaponItem] = Field(default_factory=list)
     agents: list[AgentItem] = Field(default_factory=list)
     materials: dict[str, int] = Field(default_factory=dict, description="item id -> count")
+
+    @model_validator(mode="before")
+    @classmethod
+    def _upgrade_v1(cls, data: Any) -> Any:
+        if isinstance(data, Mapping) and data.get("schema_version") == "1":
+            # The v2 stat model ignores the field retired in this version.
+            return {**data, "schema_version": SCHEMA_VERSION}
+        return data

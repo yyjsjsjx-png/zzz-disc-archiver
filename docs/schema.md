@@ -1,6 +1,6 @@
-# Snapshot schema v1
+# Snapshot schema v2
 
-Run `zzz-disc-archiver schema` to generate the JSON Schema directly from the data models. The top-level version is the string `"1"`. Compatible additions can appear within a schema version. Removals or renames require a new version.
+Run `zzz-disc-archiver schema` to generate the JSON Schema (Draft 2020-12) for `snapshot.json`. The top-level version is the string `"2"`. Compatible additions can appear within one schema version. Removals or renames require a new version. The reader accepts version 1 snapshots created by the previous local build and normalizes them to version 2 when loaded. A later export writes version 2.
 
 | Field | Meaning |
 | --- | --- |
@@ -15,7 +15,7 @@ Run `zzz-disc-archiver schema` to generate the JSON Schema directly from the dat
 
 Drive disc and W-Engine instance IDs are decimal strings. Keep them as strings to preserve precision and compare them within an account. `agents[].equips` maps slot strings `"1"` through `"6"` to drive disc instance IDs. An unequipped disc has `equipped_agent_id: null`.
 
-A disc has `template_id`, `set_id`, `set_key`, `set_name_zh`, `set_name_en`, `slot`, `rarity`, and `level`. `main_stat` and each element of `sub_stats` have a stable stats `key`, a numeric `property_id`, and Chinese and English display names. `value` uses percent units when `is_percent` is true. For example, a value of `24.0` represents 24%. `add_value` retains the wire roll count, which includes the initial roll. `rolls` counts upgrades on a substat. The `zod_key` field supplies the optimizer's attribute identifier when mapped.
+A disc has `template_id`, `set_id`, `set_key`, `set_name_zh`, `set_name_en`, `slot`, `rarity`, and `level`. `main_stat` and each element of `sub_stats` have a stable stats `key`, a numeric `property_id`, and Chinese and English display names. `value` uses percent units when `is_percent` is true. For example, a value of `24.0` represents 24%. `add_value` retains the wire roll count, which includes the initial roll. `rolls` counts upgrades on a substat. Numeric property IDs and archive stat keys remain available independently of display labels.
 
 Full sync replaces the corresponding category. Deltas update an existing baseline or build a partial snapshot. Switching accounts clears the previous account's inventory in that output directory. Use separate directories if you need to retain multiple accounts.
 
@@ -34,4 +34,6 @@ Full sync replaces the corresponding category. Deltas update an existing baselin
 
 During live capture, each output is atomically replaced before `inventory_updated` is emitted. During replay, files are written at the end. Each file is replaced independently. `summary SNAPSHOT --json` emits one JSON object containing counts and sync metadata. The machine summaries omit player UIDs, network flow IDs, and session secrets.
 
-`zod.json` includes every archived disc in the ZOD v1 representation and keeps the archived set key. A downstream importer may use an older set catalog. Zenless Optimizer `1.15.0+zo` displays Bloodwing Nocturne and Monument of the Star as Astral Voice. Use `snapshot.json` or `discs.csv` to verify set names across the full inventory. W-Engines, agents, and materials are in `snapshot.json`.
+## CSV
+
+`discs.csv` is a UTF-8 CSV with a byte-order mark. It has one row per drive disc and supports Chinese and English column labels and display names. Substats occupy up to four display columns. Use the JSON snapshot for stable keys, typed stat values, and account-scoped equipment links.

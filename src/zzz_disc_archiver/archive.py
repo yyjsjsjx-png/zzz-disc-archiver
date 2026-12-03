@@ -139,10 +139,10 @@ class GameCatalog:
         meta = self.stat_map.get(pid)
         if meta is None:
             key, name_zh, name_en = "unknown", f"属性（{pid}）", f"Stat ({pid})"
-            zod_key, is_percent = "", False
+            is_percent = False
         else:
             key, name_zh, name_en = meta["key"], meta["name"], meta["name_en"]
-            zod_key, is_percent = meta.get("zo_key", ""), bool(meta["is_percent"])
+            is_percent = bool(meta["is_percent"])
 
         if is_main:
             rate = self.level_rates.get((rarity_code, level))
@@ -160,7 +160,6 @@ class GameCatalog:
             key=key,
             name_zh=name_zh,
             name_en=name_en,
-            zod_key=zod_key,
             value=round(raw_value / 100, 2) if is_percent else float(raw_value),
             is_percent=is_percent,
             base_value=base,
@@ -206,7 +205,7 @@ class LiveDiscArchive:
     def load_snapshot_file(self, path: Path) -> Snapshot:
         """Restore an archive, including whether a full disc list was ever observed."""
         snap = Snapshot.model_validate_json(path.read_text(encoding="utf-8-sig"))
-        if snap.schema_version != SCHEMA_VERSION:
+        if "schema_version" not in snap.model_fields_set or snap.schema_version != SCHEMA_VERSION:
             raise ValueError(f"unsupported snapshot schema version {snap.schema_version!r}")
         with self._lock:
             self._session_stream = ""
@@ -471,44 +470,19 @@ class LiveDiscArchive:
     def export_all(
         self, out_dir: Path, *, lang: str = "en", snap: Snapshot | None = None,
     ) -> dict[str, Path]:
-        """Export the snapshot, localized CSV and Zenless Optimizer inventory."""
+        """Export the snapshot and a localized drive disc CSV."""
         with self._lock:
             if snap is None:
                 snap = self.snapshot()
             paths = {
                 "snapshot_json": out_dir / "snapshot.json",
                 "csv": out_dir / "discs.csv",
-                "zod_json": out_dir / "zod.json",
             }
             csv_text = _csv_text(snap, lang)
-            zod_text = json.dumps(self.to_zod_dict(snap), ensure_ascii=False, indent=2) + "\n"
             snapshot_text = snap.model_dump_json(indent=2) + "\n"
             atomic_write_text(paths["csv"], csv_text, encoding="utf-8-sig")
-            atomic_write_text(paths["zod_json"], zod_text)
             atomic_write_text(paths["snapshot_json"], snapshot_text)
             return paths
-
-    @staticmethod
-    def to_zod_dict(snap: Snapshot) -> dict[str, Any]:
-        """Return the Zenless Optimizer Data Format (ZOD) v1 representation."""
-        discs = []
-        for disc in snap.discs:
-            set_key = "".join(part.capitalize() for part in disc.set_key.split("-") if part)
-            discs.append({
-                "setKey": set_key,
-                "rarity": disc.rarity,
-                "level": disc.level,
-                "slotKey": str(disc.slot),
-                "mainStatKey": disc.main_stat.zod_key,
-                "substats": [
-                    {"key": stat.zod_key, "upgrades": stat.add_value}
-                    for stat in disc.sub_stats if stat.zod_key
-                ],
-                "location": "",
-                "lock": disc.locked,
-                "trash": disc.discarded,
-            })
-        return {"format": "ZOD", "version": 1, "source": "zzz-disc-archiver", "discs": discs}
 
 
 def _uid_sort_key(uid: str) -> int:

@@ -17,7 +17,7 @@ def _session(uid, region="Asia", stream="first", kind="session_ready"):
 def _disc(uid):
     return {
         "uid": uid,
-        "id": 31041,
+        "id": 31044,
         "locked": True,
         "main_stat": {"property_id": 20103, "base_value": 600},
         "sub_stats": [{"property_id": 12103, "base_value": 19, "add_value": 2}],
@@ -71,6 +71,7 @@ def test_localized_csv_and_snapshot_round_trip(tmp_path):
 
     for language, set_header, stat_header in [("en", "Set", "CRIT Rate"), ("zh-CN", "套装", "暴击率")]:
         paths = archive.export_all(tmp_path, lang=language)
+        assert set(paths) == {"snapshot_json", "csv"}
         assert paths["csv"].read_bytes().startswith(b"\xef\xbb\xbf")
         with paths["csv"].open(encoding="utf-8-sig", newline="") as file:
             header, *rows = csv.reader(file)
@@ -78,13 +79,16 @@ def test_localized_csv_and_snapshot_round_trip(tmp_path):
         assert len(rows) == 2 and rows[0][8] == stat_header
         assert rows[0][9] == "6%"
 
-        zod = json.loads(paths["zod_json"].read_text(encoding="utf-8"))
-        assert (zod["format"], zod["version"]) == ("ZOD", 1)
-        assert zod["discs"][0]["setKey"] == "WoodpeckerElectro"
-        assert zod["discs"][0]["substats"] == [{"key": "atk", "upgrades": 2}]
-
     snapshot_path = paths["snapshot_json"]
     snapshot_text = snapshot_path.read_text(encoding="utf-8")
+    data = json.loads(snapshot_text)
+    assert data["schema_version"] == "2"
+    first_disc = data["discs"][0]
+    assert (first_disc["set_id"], first_disc["set_key"]) == (31000, "woodpecker-electro")
+    assert (first_disc["set_name_zh"], first_disc["set_name_en"]) == ("啄木鸟电音", "Woodpecker Electro")
+    stat, = first_disc["sub_stats"]
+    assert (stat["key"], stat["add_value"], stat["rolls"], stat["value"]) == ("atk", 2, 1, 38.0)
+    assert "zod_key" not in stat
     snapshot_path.write_text(snapshot_text, encoding="utf-8-sig")
     restored = LiveDiscArchive()
     restored.load_snapshot_file(snapshot_path)
@@ -95,26 +99,54 @@ def test_localized_csv_and_snapshot_round_trip(tmp_path):
     assert restored.snapshot().total_discs == 0
 
 
-
-def test_zod_keeps_new_set_keys_and_full_inventory(tmp_path):
+def test_native_exports_keep_new_set_keys_and_full_inventory(tmp_path):
     archive = LiveDiscArchive()
     archive.apply_event({
         "kind": "discs_full",
         "discs": [
-            {**_disc(1), "id": 31044},
+            _disc(1),
             {**_disc(2), "id": 34344},
             {**_disc(3), "id": 34444},
         ],
     })
 
     paths = archive.export_all(tmp_path)
-    zod = json.loads(paths["zod_json"].read_text(encoding="utf-8"))
-    assert {disc["setKey"] for disc in zod["discs"]} == {
-        "WoodpeckerElectro", "MonumentOfTheStar", "BloodwingNocturne",
+    snapshot = json.loads(paths["snapshot_json"].read_text(encoding="utf-8"))
+    assert snapshot["complete"] is True
+    assert snapshot["total_discs"] == len(snapshot["discs"]) == 3
+    assert {disc["uid"]: (disc["template_id"], disc["set_id"], disc["set_key"]) for disc in snapshot["discs"]} == {
+        "1": (31044, 31000, "woodpecker-electro"),
+        "2": (34344, 34300, "monument-of-the-star"),
+        "3": (34444, 34400, "bloodwing-nocturne"),
     }
-    assert len(zod["discs"]) == archive.snapshot().total_discs == 3
     with paths["csv"].open(encoding="utf-8-sig", newline="") as handle:
-        assert len(list(csv.DictReader(handle))) == 3
+        assert {row["uid"]: row["Set"] for row in csv.DictReader(handle)} == {
+            "1": "Woodpecker Electro",
+            "2": "Monument of the Star",
+            "3": "Bloodwing Nocturne",
+        }
+
+
+def test_v1_snapshot_import_preserves_inventory_and_writes_v2(tmp_path):
+    archive = LiveDiscArchive()
+    archive.apply_event(_session("101"))
+    archive.apply_event({"kind": "discs_full", "discs": [_disc(25)], "flow_id": "adapter/first"})
+    expected = archive.snapshot()
+    path = tmp_path / "legacy.json"
+    legacy = expected.model_dump(mode="json")
+    legacy["schema_version"] = "1"
+    legacy["discs"][0]["main_stat"]["zod_key"] = "crit_"
+    legacy["discs"][0]["sub_stats"][0]["zod_key"] = "atk"
+    path.write_text(json.dumps(legacy), encoding="utf-8-sig")
+
+    restored = LiveDiscArchive()
+    assert restored.load_snapshot_file(path) == expected
+    assert restored.snapshot() == expected
+
+    exports = restored.export_all(tmp_path)
+    saved = json.loads(exports["snapshot_json"].read_text(encoding="utf-8"))
+    assert saved == expected.model_dump(mode="json")
+    assert saved["schema_version"] == "2"
 
 
 def test_atomic_export_preserves_prior_file_if_replace_fails(tmp_path, monkeypatch):
