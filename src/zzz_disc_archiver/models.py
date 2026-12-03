@@ -105,7 +105,7 @@ class AgentPotential(BaseModel):
 
 
 class TeamPanelMember(BaseModel):
-    """Server-computed stat panel of one member of the active field (exploration) team."""
+    """Out-of-combat stat panel of one member of the active field (exploration) team, as computed by the server."""
 
     agent_id: int
     stats: dict[str, int] = Field(
