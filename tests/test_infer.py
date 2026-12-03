@@ -117,6 +117,16 @@ def _build_profile(rng):
     return nap, datamine
 
 
+def _encoded_int(value, scalar_type):
+    if scalar_type in {"sint32", "sint64"}:
+        return 0, _varint(2 * value if value >= 0 else -2 * value - 1)
+    if scalar_type == "fixed32":
+        return 5, value.to_bytes(4, "little")
+    if scalar_type == "fixed64":
+        return 1, value.to_bytes(8, "little")
+    return 0, _varint(value)
+
+
 def _encode(nap, name, values):
     out = b""
     for spec in nap[name]["fields"]:
@@ -126,7 +136,7 @@ def _encode(nap, name, values):
         number, xor = spec["number"], spec["xor_value"]
         if spec["is_native_type"] and spec["repeated"]:
             if value:
-                out += _blob(number, b"".join(_varint(v) for v in value))
+                out += _blob(number, b"".join(_encoded_int(int(v) ^ xor, spec["type"])[1] for v in value))
             continue
         for item in value if spec["repeated"] else [value]:
             if not spec["is_native_type"]:
@@ -134,7 +144,8 @@ def _encode(nap, name, values):
             elif spec["type"] == "string":
                 out += _blob(number, item)
             elif int(item):  # the server omits zero values
-                out += _varint(number << 3) + _varint(int(item) ^ xor)
+                wire, payload = _encoded_int(int(item) ^ xor, spec["type"])
+                out += _varint((number << 3) | wire) + payload
     return out
 
 
@@ -180,7 +191,7 @@ def _encrypted_server_key():
     return base64.b64encode(cipher.to_bytes(len(modulus), "big"))
 
 
-def _write_capture(path, nap, rng):
+def _write_capture(path, nap, rng, extra_bodies=None, *, sync_delay=0):
     discs, weapons, agents, materials = _inventory(rng)
     session_pad = xor_pad(SERVER_KEY ^ client_random_key(TIMESTAMP), session=True)
     new_disc = dict(discs[-1], uid=99_001, is_new=True, level=0)
@@ -198,13 +209,16 @@ def _write_capture(path, nap, rng):
                   "misc": 5}, session_pad),
         ("Sync", {"avatarSync": {"avatarUpserts": [dict(agents[0], level=agents[0]["level"] + 1)]}}, session_pad),
     ]
+    if extra_bodies:
+        bodies.extend(extra_bodies(discs, session_pad))
     writer = PcapngWriter(path, overwrite=False)
     try:
         for sn, (name, values, pad) in enumerate(bodies):
             body = _encode(nap, name, values)
             message = struct.pack(">IHHI", 0x01234567, nap[name]["cmd_id"], 0, len(body)) + xor_bytes(body, pad)
             segment = struct.pack("<IIBBHIIII", 77, 88, 81, 0, 0, 0, sn, 0, len(message)) + message
-            writer.write_udp(UdpPacket(TIMESTAMP, "198.51.100.1", 20501, "198.51.100.2", 50000, segment))
+            timestamp = TIMESTAMP + sync_delay if sn else TIMESTAMP
+            writer.write_udp(UdpPacket(timestamp, "198.51.100.1", 20501, "198.51.100.2", 50000, segment))
     finally:
         writer.close()
 

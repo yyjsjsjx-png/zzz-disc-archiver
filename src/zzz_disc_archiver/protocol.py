@@ -148,6 +148,7 @@ class _Session:
         default_factory=lambda: {"incoming": _KcpStream(), "outgoing": _KcpStream()}
     )
     server_key: int | None = None
+    login_timestamp: int | None = None
     pad: bytes | None = None
     candidates: list[_Candidate] = field(default_factory=list)
     buffered_relevant: list[tuple[int, bytes]] = field(default_factory=list)
@@ -211,7 +212,7 @@ class ZzzProtocolDecoder:
         self.cmd_token = int(self.datamine["cmdPlayerGetTokenScRsp"])
         self.cmd_discs = int(self.datamine["cmdGetEquipDataScRsp"])
         self.cmd_weapons = int(self.datamine.get("cmdGetWeaponDataScRsp", 0))
-        self.cmd_agents = int(self.datamine["cmdGetAvatarDataScRsp"])
+        self.cmd_agents = int(self.datamine.get("cmdGetAvatarDataScRsp", 0))
         self.cmd_items = int(self.datamine.get("cmdGetItemDataScRsp", 0))
         self.cmd_sync = int(self.datamine.get("cmdPlayerSyncNotify", 0))
 
@@ -268,12 +269,15 @@ class ZzzProtocolDecoder:
         equip_schema = self.schemas_by_cmd.get(self.cmd_discs)
         if not equip_schema:
             return
-        discs_fnum = int(self.datamine["equipData"]["discs"])
+        path = self.datamine["equipData"]["discs"]
+        path = path if isinstance(path, list) else [path]
         disc_type_name = ""
-        for f in equip_schema.get("fields", []) or []:
-            if f.get("number") == discs_fnum:
-                disc_type_name = str(f.get("type", ""))
-                break
+        for number in path:
+            field = next((f for f in equip_schema.get("fields", []) or [] if f.get("number") == int(number)), None)
+            if field is None:
+                return
+            disc_type_name = str(field.get("type", ""))
+            equip_schema = self.schemas_by_name.get(disc_type_name, {})
         if not disc_type_name:
             return
 
@@ -444,6 +448,7 @@ class ZzzProtocolDecoder:
                 })
                 return events
             session.region, session.server_key, token_plain = hit
+            session.login_timestamp = timestamp
             session.player_uid = self._extract_player_uid(token_plain)
             events.append({
                 "kind": "login_detected",
@@ -505,8 +510,11 @@ class ZzzProtocolDecoder:
                     return events
 
             cands: list[_Candidate] = []
-            for delta in range(-self.seed_window, self.seed_window + 1):
-                ckey = session.server_key ^ client_random_key(timestamp + delta)
+            anchors = {timestamp}
+            if session.login_timestamp is not None:
+                anchors.add(session.login_timestamp)
+            seconds = {anchor + delta for anchor in anchors for delta in range(-self.seed_window, self.seed_window + 1)}
+            for ckey in {session.server_key ^ client_random_key(second) for second in seconds}:
                 pad = xor_pad(ckey, session=True)
                 plain = xor_bytes(body, pad)
                 if self._candidate_valid(cmd, plain):
@@ -528,22 +536,19 @@ class ZzzProtocolDecoder:
         fields, _, _ = decoded
 
         if cmd == self.cmd_discs:
-            discs_fnum = int(self.datamine["equipData"]["discs"])
-            discs = [self._parse_disc(m) for m in field_messages(fields, discs_fnum)]
+            discs = [self._parse_disc(m) for m in self._walk_messages(fields, self.datamine["equipData"]["discs"])]
             discs = [d for d in discs if d["uid"] > 0 and d["id"] > 0]
             self.stats["full_disc_snapshots"] += 1
             return [{"kind": "discs_full", "flow_id": flow, "cmd_id": cmd, "discs": discs}]
 
         if cmd == self.cmd_agents:
-            agents_fnum = int(self.datamine["agentData"]["agents"])
-            agents = [self._parse_agent(am) for am in field_messages(fields, agents_fnum)]
+            agents = [self._parse_agent(am) for am in self._walk_messages(fields, self.datamine["agentData"]["agents"])]
             agents = [a for a in agents if a["id"] > 0]
             self.stats["agent_snapshots"] += 1
             return [{"kind": "agents_full", "flow_id": flow, "cmd_id": cmd, "agents": agents}]
 
         if self.cmd_weapons > 0 and cmd == self.cmd_weapons:
-            wfnum = int(self.datamine["weaponData"]["weapons"])
-            weapons = [self._parse_weapon(wm) for wm in field_messages(fields, wfnum)]
+            weapons = [self._parse_weapon(wm) for wm in self._walk_messages(fields, self.datamine["weaponData"]["weapons"])]
             weapons = [w for w in weapons if w["uid"] > 0 and w["id"] > 0]
             self.stats["full_weapon_snapshots"] += 1
             return [{"kind": "weapons_full", "flow_id": flow, "cmd_id": cmd, "weapons": weapons}]
@@ -551,11 +556,11 @@ class ZzzProtocolDecoder:
         if self.cmd_items > 0 and cmd == self.cmd_items:
             id_cfg = self.datamine.get("itemData", {})
             mi = self.datamine.get("materialInfo", {})
-            mat_fnum = int(id_cfg.get("materials", 5))
+            mat_path = id_cfg.get("materials", 5)
             id_f = int(mi.get("id", 10))
             cnt_f = int(mi.get("count", 9))
             materials: dict[int, int] = {}
-            for mm in field_messages(fields, mat_fnum):
+            for mm in self._walk_messages(fields, mat_path):
                 iid = field_int(mm, id_f)
                 if iid > 0:
                     materials[iid] = field_int(mm, cnt_f)
@@ -579,43 +584,44 @@ class ZzzProtocolDecoder:
 
     def _emit_player_sync(self, fields: list[Field], cmd: int, flow: str) -> list[dict[str, Any]]:
         """PlayerSyncNotify: disc add/upgrade/lock/trash/delete, W-Engines, equipment, item counts."""
-        sc = self.datamine.get("syncNotify", {})
+        paths = self.datamine.get("syncPaths")
+        if paths is None:
+            sc = self.datamine.get("syncNotify", {})
+            item = int(sc.get("itemSync", 2))
+            avatar = int(sc.get("avatarSync", 10))
+            paths = {
+                "discUpserts": [item, int(sc.get("discUpserts", 10))],
+                "discDeletes": [item, int(sc.get("discDeletes", 8))],
+                "weaponUpserts": [item, int(sc.get("weaponUpserts", 4))],
+                "weaponDeletes": [item, int(sc.get("weaponDeletes", 14))],
+                "materialUpserts": [item, int(sc.get("materialUpserts", 15))],
+                "avatarUpserts": [avatar, int(sc.get("avatarUpserts", 11))],
+            }
+
+        def children(name: str) -> list[list[Field]]:
+            path = paths.get(name)
+            return self._walk_messages(fields, path) if path and all(path) else []
+
+        def deleted(name: str) -> list[int]:
+            path = paths.get(name)
+            if not path or not all(path):
+                return []
+            return [uid for msg in self._walk_messages(fields, path[:-1]) for uid in field_ints(msg, path[-1]) if uid > 0]
+
+        disc_upserts = [self._parse_disc(msg) for msg in children("discUpserts")]
+        disc_upserts = [d for d in disc_upserts if d["uid"] > 0 and d["id"] > 0 and d["main_stat"]["property_id"] > 0]
+        disc_deletes = deleted("discDeletes")
+        weapon_upserts = [self._parse_weapon(msg) for msg in children("weaponUpserts")]
+        weapon_upserts = [w for w in weapon_upserts if w["uid"] > 0 and w["id"] > 0]
+        weapon_deletes = deleted("weaponDeletes")
+        agents_delta = [self._parse_agent(msg) for msg in children("avatarUpserts")]
+        agents_delta = [a for a in agents_delta if a["id"] > 0]
+
         mi = self.datamine.get("materialInfo", {})
-        item_sync_f = int(sc.get("itemSync", 2))
-        avatar_sync_f = int(sc.get("avatarSync", 10))
-
-        disc_upserts: list[dict[str, Any]] = []
-        disc_deletes: list[int] = []
-        weapon_upserts: list[dict[str, Any]] = []
-        weapon_deletes: list[int] = []
-        materials_delta: dict[int, int] = {}
-        agents_delta: list[dict[str, Any]] = []
-
-        for f2 in field_messages(fields, item_sync_f):
-            for dm in field_messages(f2, int(sc.get("discUpserts", 10))):
-                d = self._parse_disc(dm)
-                if d["uid"] > 0 and d["id"] > 0 and d["main_stat"]["property_id"] > 0:
-                    disc_upserts.append(d)
-            disc_deletes.extend(u for u in field_ints(f2, int(sc.get("discDeletes", 8))) if u > 0)
-
-            for wm in field_messages(f2, int(sc.get("weaponUpserts", 4))):
-                w = self._parse_weapon(wm)
-                if w["uid"] > 0 and w["id"] > 0:
-                    weapon_upserts.append(w)
-            weapon_deletes.extend(u for u in field_ints(f2, int(sc.get("weaponDeletes", 14))) if u > 0)
-
-            id_f = int(mi.get("id", 10))
-            cnt_f = int(mi.get("count", 9))
-            for mm in field_messages(f2, int(sc.get("materialUpserts", 15))):
-                iid = field_int(mm, id_f)
-                if iid > 0:
-                    materials_delta[iid] = field_int(mm, cnt_f)
-
-        for f10 in field_messages(fields, avatar_sync_f):
-            for am in field_messages(f10, int(sc.get("avatarUpserts", 11))):
-                a = self._parse_agent(am)
-                if a["id"] > 0:
-                    agents_delta.append(a)
+        id_f = int(mi.get("id", 10))
+        cnt_f = int(mi.get("count", 9))
+        materials_delta = {iid: field_int(msg, cnt_f) for msg in children("materialUpserts")
+                           if (iid := field_int(msg, id_f)) > 0}
 
         out: list[dict[str, Any]] = []
         if disc_upserts or disc_deletes:
@@ -633,19 +639,21 @@ class ZzzProtocolDecoder:
         return out
 
     @staticmethod
-    def _walk_messages(fields: list[Field], path: list[int]) -> list[list[Field]]:
+    def _walk_messages(fields: list[Field], path: int | list[int]) -> list[list[Field]]:
         current = [fields]
-        for fnum in path:
+        for fnum in path if isinstance(path, list) else [path]:
             nxt: list[list[Field]] = []
             for msg in current:
-                nxt.extend(field_messages(msg, fnum))
+                nxt.extend(field_messages(msg, int(fnum)))
             current = nxt
             if not current:
                 break
         return current
 
-    def _parse_stat(self, msg: list[Field]) -> dict[str, int]:
+    def _parse_stat(self, msg: list[Field], *, main: bool = False) -> dict[str, int]:
         ds = self.datamine["discStat"]
+        if main:
+            ds = self.datamine.get("discMainStat", ds)
         return {
             "property_id": field_int(msg, int(ds["key"])),
             "base_value": field_int(msg, int(ds["base_value"])),
@@ -655,7 +663,7 @@ class ZzzProtocolDecoder:
     def _parse_disc(self, msg: list[Field]) -> dict[str, Any]:
         di = self.datamine["discInfo"]
         mains = field_messages(msg, int(di["mainStat"]))
-        main_stat = self._parse_stat(mains[0]) if mains else {"property_id": 0, "base_value": 0, "add_value": 1}
+        main_stat = self._parse_stat(mains[0], main=True) if mains else {"property_id": 0, "base_value": 0, "add_value": 1}
         sub_stats = [self._parse_stat(s) for s in field_messages(msg, int(di["subStats"]))]
         return {
             "uid": field_int(msg, int(di["uid"])),
