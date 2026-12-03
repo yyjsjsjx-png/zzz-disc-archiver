@@ -36,19 +36,8 @@ StatKey = Literal[
     "electric_dmg_pct",
     "physical_dmg_pct",
     "wind_dmg_pct",
-    # used only by 2-piece set bonuses
-    "basic_atk_dmg_pct",
-    "daze_pct",
-    "aftershock_dash_dmg_pct",
-    "shield_pct",
     "unknown",
 ]
-
-
-class TwoPieceBonus(BaseModel):
-    stat: StatKey
-    value: float
-    is_percent: bool
 
 
 class DiscSetInfo(BaseModel):
@@ -56,10 +45,6 @@ class DiscSetInfo(BaseModel):
     slug: str
     name: str
     name_en: str = ""
-    subtitle: str = ""
-    two_piece_text: str = ""
-    two_piece_bonus: TwoPieceBonus
-    four_piece_text: str = ""
 
 
 class StatDetail(BaseModel):

@@ -36,6 +36,6 @@ uv run zzz-disc-archiver --version
 
 1. 先启动抓包，再登录自己的游戏账号。看到 `session_ready` 和库存事件中的 `discs_full` 后，核对区域、`complete: true` 以及已收到全量数据的 `last_full_sync` 条目。
 2. 切换一张盘的锁定状态，再穿戴或卸下一张盘。核对驱动盘和代理人的增量事件，并检查快照的锁定状态和穿戴关联是否与游戏一致。如果改到了音擎或材料消息，用游戏内已知值核对。停止录制，回放到新目录，比较实时和回放的最终库存、标识和计数。
-3. 确认 `protocol_version` 与协议清单一致，`schema_version` 与 `schema` 一致，`generator` 中的工具版本与 `--version` 一致。用 `uv build` 构建源码分发包和 wheel，再按[打包说明](../README.md#build-a-windows-executable)构建 Windows 可执行文件。用 EXE 执行 `--version`、`schema` 和同一份离线回放，比较结果。
+3. 确认 `protocol_version` 与协议清单一致，`schema_version` 与 `schema` 一致，`generator` 中的工具版本与 `--version` 一致。社区发布以通过验证的源码提交为准。如需[本地构建 Windows 程序](../README.md#build-a-windows-executable)，可把该程序的 `--version`、`schema` 和回放结果与源码运行结果对照。
 
 在变更说明中写明客户端构建和渠道、区域、上游提交，以及握手、全量和增量的验证结果。3.4 已有国服实包和亚洲服合成测试。国际服实包和 B 服按目标构建的实际证据填写。公开测试请使用合成数据。原始抓包、库存导出、会话缓存和账号标识应留在本地。

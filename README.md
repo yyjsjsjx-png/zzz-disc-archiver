@@ -6,7 +6,7 @@ Archive your own Zenless Zone Zero Drive Discs, W-Engines, agents, and material 
 
 ## Start from source
 
-From the repository root, run `uv sync` with Python 3.10 or later. For live capture, open an administrator terminal on 64-bit Windows 10 (2004 or later) or Windows 11. Live capture uses Windows Packet Monitor.
+This project is distributed as source. From the repository root, run `uv sync` with Python 3.10 or later. For live capture, open an administrator terminal on 64-bit Windows 10 (2004 or later) or Windows 11. Live capture uses Windows Packet Monitor.
 
 ```powershell
 uv run zzz-disc-archiver live --out outputs/live
@@ -39,7 +39,7 @@ Keep your exports, `last_session.json`, and recorded packets private. A snapshot
 
 ## Build a Windows executable
 
-Run this from the repository root on 64-bit Windows.
+Run this optional local build from the repository root on 64-bit Windows.
 
 ```powershell
 $project = (Get-Location).Path
@@ -51,11 +51,5 @@ Running the executable without arguments starts live capture and may show a UAC 
 ## Community maintenance
 
 Use the version-update guide to refresh a game profile, verify the result, or continue the project in a fork. [Maintaining game protocol profiles](docs/maintaining-profiles.md)
-
-## Related projects
-
-- Upstream protocol and packet-capture reference. [AleXu224/zzz_packet_capture](https://github.com/AleXu224/zzz_packet_capture)
-- Another packet-capture scanner. [pingwinekZ/zzz_packet_capture_0delay](https://github.com/pingwinekZ/zzz_packet_capture_0delay)
-- Drive disc export tooling. [Treageer/zzz-drive-exporter](https://github.com/Treageer/zzz-drive-exporter)
 
 [MIT license](LICENSE) · [Third-party notices](THIRD_PARTY_NOTICES.md)

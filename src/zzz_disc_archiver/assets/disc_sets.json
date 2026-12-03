@@ -3,448 +3,192 @@
     "id": 34400,
     "slug": "bloodwing-nocturne",
     "name": "赤翼夜曲",
-    "name_en": "Bloodwing Nocturne",
-    "subtitle": "能量自动回复提升",
-    "two_piece_text": "能量自动回复+20%。",
-    "two_piece_bonus": {
-      "stat": "energy_regen_pct",
-      "value": 20.0,
-      "is_percent": true
-    },
-    "four_piece_text": "装备者暴击伤害提升30%，攻击造成的失衡值提升5%。装备者为[击破]角色时，发动[强化特殊技]或[连携技]时若自身暴击率大于等于50%，会使全队角色造成的锐化伤害提升8%，持续25秒，重复触发时刷新持续时间，该效果全队唯一。"
+    "name_en": "Bloodwing Nocturne"
   },
   {
     "id": 34300,
     "slug": "monument-of-the-star",
     "name": "星之碑",
-    "name_en": "Monument of the Star",
-    "subtitle": "防御力提升",
-    "two_piece_text": "防御力+16%。",
-    "two_piece_bonus": {
-      "stat": "def_pct",
-      "value": 16.0,
-      "is_percent": true
-    },
-    "four_piece_text": "装备者的暴击率提升12%，装备者造成火属性锐化伤害时，无视敌人20%防御力。"
+    "name_en": "Monument of the Star"
   },
   {
     "id": 34200,
     "slug": "thorned-rose",
     "name": "荆棘玫瑰",
-    "name_en": "Thorned Rose",
-    "subtitle": "防御力提升",
-    "two_piece_text": "防御力+16%。",
-    "two_piece_bonus": {
-      "stat": "def_pct",
-      "value": 16.0,
-      "is_percent": true
-    },
-    "four_piece_text": "装备者造成的伤害提升15%，装备者初始防御力大于等于1000/1800点时，暴击率提升8/16%。"
+    "name_en": "Thorned Rose"
   },
   {
     "id": 34100,
     "slug": "feathered-fate",
     "name": "谶羽之誓",
-    "name_en": "Feathered Fate",
-    "subtitle": "异常精通提升",
-    "two_piece_text": "异常精通+30点。",
-    "two_piece_bonus": {
-      "stat": "anomaly_proficiency",
-      "value": 30.0,
-      "is_percent": false
-    },
-    "four_piece_text": "装备者进入战场时，或被切换为当前操作中角色时，获得增益效果：异常精通提升50点，若装备者为流明属性，造成的属性异常伤害提升15%，持续15秒；当装备者为非操作中角色时，则始终持有该增益效果。"
+    "name_en": "Feathered Fate"
   },
   {
     "id": 34000,
     "slug": "the-sky-ablaze",
     "name": "拂晓行纪",
-    "name_en": "The Sky Ablaze",
-    "subtitle": "以太伤害提升",
-    "two_piece_text": "以太伤害+10%。",
-    "two_piece_bonus": {
-      "stat": "ether_dmg_pct",
-      "value": 10.0,
-      "is_percent": true
-    },
-    "four_piece_text": "装备者为以太属性代理人时，暴击伤害提升30%；装备者发动[强化特殊技]或[终结技]时，装备者的攻击力提升10%，持续30秒，重复触发时刷新持续时间。"
+    "name_en": "The Sky Ablaze"
   },
   {
     "id": 33900,
     "slug": "wuthering-salon",
     "name": "呼啸沙龙",
-    "name_en": "Wuthering Salon",
-    "subtitle": "风属性伤害提升",
-    "two_piece_text": "风属性伤害+10%。",
-    "two_piece_bonus": {
-      "stat": "wind_dmg_pct",
-      "value": 10.0,
-      "is_percent": true
-    },
-    "four_piece_text": "装备者发动[强化特殊技]时，装备者异常精通提升25点，最多叠加2层，持续40秒，重复触发时刷新持续时间；装备者触发[风化]效果后，装备者造成的伤害提升18%，持续40秒，重复触发时刷新持续时间。"
+    "name_en": "Wuthering Salon"
   },
   {
     "id": 33800,
     "slug": "notes-from-the-chained",
     "name": "囚徒手记",
-    "name_en": "Notes from the Chained",
-    "subtitle": "冰属性伤害提升",
-    "two_piece_text": "冰属性伤害+10%。",
-    "two_piece_bonus": {
-      "stat": "ice_dmg_pct",
-      "value": 10.0,
-      "is_percent": true
-    },
-    "four_piece_text": "装备者触发[异放]时，装备者异常精通提升48点，持续30秒；重复触发时刷新持续时间；装备者触发[冻结]效果时，装备者造成的所有属性异常伤害、[紊乱]伤害提升16%，持续30秒，重复触发时刷新持续时间。"
+    "name_en": "Notes from the Chained"
   },
   {
     "id": 33700,
     "slug": "bunny-in-wonderland",
     "name": "雪兔梦游仙境",
-    "name_en": "Bunny in Wonderland",
-    "subtitle": "生命值提升",
-    "two_piece_text": "生命值+10%。",
-    "two_piece_bonus": {
-      "stat": "hp_pct",
-      "value": 10.0,
-      "is_percent": true
-    },
-    "four_piece_text": "[防护]角色装备时：装备者发动[强化特殊技]或队伍中任意队友发动[招架支援]、[回避支援]时，全队角色造成伤害提升6%，最多叠加3层，持续25秒，层数逐层衰减，获得或者衰减时刷新持续时间，同名被动效果之间不可叠加。"
+    "name_en": "Bunny in Wonderland"
   },
   {
     "id": 33600,
     "slug": "shining-aria",
     "name": "流光咏叹",
-    "name_en": "Shining Aria",
-    "subtitle": "以太伤害提升",
-    "two_piece_text": "以太伤害+10%。",
-    "two_piece_bonus": {
-      "stat": "ether_dmg_pct",
-      "value": 10.0,
-      "is_percent": true
-    },
-    "four_piece_text": "装备者发动[普通攻击]命中敌人时，自身异常精通提升36点，持续8秒，重复触发时刷新持续时间；当场上有敌人进入失衡状态时，装备者造成的伤害提升25%，持续18秒，重复触发时刷新持续时间。"
+    "name_en": "Shining Aria"
   },
   {
     "id": 33500,
     "slug": "white-water-ballad",
     "name": "沧浪行歌",
-    "name_en": "White Water Ballad",
-    "subtitle": "物理伤害提升",
-    "two_piece_text": "物理伤害+10%。",
-    "two_piece_bonus": {
-      "stat": "physical_dmg_pct",
-      "value": 10.0,
-      "is_percent": true
-    },
-    "four_piece_text": "装备者处于任意[以太帷幕]中时，自身暴击率提高10%，离开[以太帷幕]后，该增益效果仍然保留，持续15秒；装备者为[强攻]角色时，开启[以太帷幕]或延长[以太帷幕]的持续时间会使自身暴击率提升10%和攻击力提升10%，持续30秒，重复触发时刷新持续时间。"
+    "name_en": "White Water Ballad"
   },
   {
     "id": 33400,
     "slug": "moonlight-lullaby",
     "name": "月光骑士颂",
-    "name_en": "Moonlight Lullaby",
-    "subtitle": "能量自动回复提升",
-    "two_piece_text": "能量自动回复+20%。",
-    "two_piece_bonus": {
-      "stat": "energy_regen_pct",
-      "value": 20.0,
-      "is_percent": true
-    },
-    "four_piece_text": "装备者为[支援]角色时，发动[强化特殊技]或[终结技]会使全队角色造成的伤害提升18%，持续25秒，重复触发时刷新持续时间，同名被动效果之间不可叠加。"
+    "name_en": "Moonlight Lullaby"
   },
   {
     "id": 33300,
     "slug": "dawns-bloom",
     "name": "拂晓生花",
-    "name_en": "Dawn's Bloom",
-    "subtitle": "[普通攻击]伤害提升",
-    "two_piece_text": "[普通攻击]造成的伤害提升15%。",
-    "two_piece_bonus": {
-      "stat": "basic_atk_dmg_pct",
-      "value": 15.0,
-      "is_percent": true
-    },
-    "four_piece_text": "[普通攻击]造成的伤害提升20%，装备者为[强攻]角色时，发动[强化特殊技]或[终结技]会使[普通攻击]造成的伤害额外提升20%，持续25秒，重复触发时刷新持续时间。"
+    "name_en": "Dawn's Bloom"
   },
   {
     "id": 33200,
     "slug": "king-of-the-summit",
     "name": "山大王",
-    "name_en": "King of the Summit",
-    "subtitle": "失衡值提升",
-    "two_piece_text": "攻击造成的失衡值提升6%。",
-    "two_piece_bonus": {
-      "stat": "daze_pct",
-      "value": 6.0,
-      "is_percent": true
-    },
-    "four_piece_text": "装备者为[击破]角色时，发动[强化特殊技]或[连携技]会使全队角色暴击伤害提升15%，装备者的暴击率大于等于50%时暴击伤害额外提升15%，持续15秒，重复触发时刷新持续时间，同名被动效果之间不可叠加。"
+    "name_en": "King of the Summit"
   },
   {
     "id": 33100,
     "slug": "yunkui-tales",
     "name": "云岿如我",
-    "name_en": "Yunkui Tales",
-    "subtitle": "生命值提升",
-    "two_piece_text": "生命值+10%。",
-    "two_piece_bonus": {
-      "stat": "hp_pct",
-      "value": 10.0,
-      "is_percent": true
-    },
-    "four_piece_text": "发动[强化特殊技]、[连携技]、[终结技]时，暴击率提升4%，最多叠加3层，持续15秒，重复触发时刷新持续时间，拥有3层效果时，造成的贯穿伤害提升10%。"
+    "name_en": "Yunkui Tales"
   },
   {
     "id": 33000,
     "slug": "phaethons-melody",
     "name": "法厄同之歌",
-    "name_en": "Phaethon's Melody",
-    "subtitle": "异常掌控提升",
-    "two_piece_text": "异常掌控+8%。",
-    "two_piece_bonus": {
-      "stat": "anomaly_mastery_pct",
-      "value": 8.0,
-      "is_percent": true
-    },
-    "four_piece_text": "队伍中任意角色发动[强化特殊技]时，装备者的异常精通提升45点，持续8秒；如果发动[强化特殊技]的角色不是装备者本人时，装备者造成的以太伤害提升25%。"
+    "name_en": "Phaethon's Melody"
   },
   {
     "id": 32900,
     "slug": "shadow-harmony",
     "name": "如影相随",
-    "name_en": "Shadow Harmony",
-    "subtitle": "[追加攻击]和[冲刺攻击]伤害提升",
-    "two_piece_text": "[追加攻击]和[冲刺攻击]造成的伤害提升15%。",
-    "two_piece_bonus": {
-      "stat": "aftershock_dash_dmg_pct",
-      "value": 15.0,
-      "is_percent": true
-    },
-    "four_piece_text": "[追加攻击]或[冲刺攻击]命中敌人时，若造成的伤害与装备者的属性一致，则获得1层增益效果，同一招式内最多触发一次；每拥有1层增益效果，装备者的攻击力提升4%，暴击率提升4%，最多叠加3层，持续15秒，重复触发时刷新持续时间。"
+    "name_en": "Shadow Harmony"
   },
   {
     "id": 32800,
     "slug": "astral-voice",
     "name": "静听嘉音",
-    "name_en": "Astral Voice",
-    "subtitle": "攻击力提升",
-    "two_piece_text": "攻击力+10%。",
-    "two_piece_bonus": {
-      "stat": "atk_pct",
-      "value": 10.0,
-      "is_percent": true
-    },
-    "four_piece_text": "队伍中任意角色通过[快速支援]入场时，全队角色获得1层[嘉音]，最多叠加3层，持续15秒，重复触发时刷新持续时间，每拥有1层[嘉音]，通过[快速支援]入场的角色造成的伤害提升8%，同名被动效果之间不可叠加。"
+    "name_en": "Astral Voice"
   },
   {
     "id": 32700,
     "slug": "branch-blade-song",
     "name": "折枝剑歌",
-    "name_en": "Branch Blade Song",
-    "subtitle": "暴击伤害提升",
-    "two_piece_text": "暴击伤害+16%。",
-    "two_piece_bonus": {
-      "stat": "crit_dmg_pct",
-      "value": 16.0,
-      "is_percent": true
-    },
-    "four_piece_text": "异常掌控大于等于115点时，装备者的暴击伤害提升30%；队伍中任意角色对敌人施加[冻结]或触发[碎冰]效果时，装备者的暴击率提升12%，持续15秒。"
+    "name_en": "Branch Blade Song"
   },
   {
     "id": 31800,
     "slug": "chaos-jazz",
     "name": "混沌爵士",
-    "name_en": "Chaos Jazz",
-    "subtitle": "异常精通提升",
-    "two_piece_text": "异常精通+30点。",
-    "two_piece_bonus": {
-      "stat": "anomaly_proficiency",
-      "value": 30.0,
-      "is_percent": false
-    },
-    "four_piece_text": "火属性伤害和电属性伤害提升15%；位于后场时，[强化特殊技]和[支援攻击]造成的伤害提升20%，换入前场后，该增益效果仍然保留，持续5秒，保留效果7.5秒内最多触发一次。"
+    "name_en": "Chaos Jazz"
   },
   {
     "id": 31900,
     "slug": "proto-punk",
     "name": "原始朋克",
-    "name_en": "Proto Punk",
-    "subtitle": "施加的护盾值提升",
-    "two_piece_text": "施加的护盾值提升15%。",
-    "two_piece_bonus": {
-      "stat": "shield_pct",
-      "value": 15.0,
-      "is_percent": true
-    },
-    "four_piece_text": "队伍中任意角色发动[招架支援]或[回避支援]时，全队角色造成的伤害提升15%，持续10秒，同名被动效果之间不可叠加。"
+    "name_en": "Proto Punk"
   },
   {
     "id": 31300,
     "slug": "freedom-blues",
     "name": "自由蓝调",
-    "name_en": "Freedom Blues",
-    "subtitle": "异常精通提升",
-    "two_piece_text": "异常精通+30点。",
-    "two_piece_bonus": {
-      "stat": "anomaly_proficiency",
-      "value": 30.0,
-      "is_percent": false
-    },
-    "four_piece_text": "[强化特殊技]命中敌人时，根据装备者的属性类型，使目标对应属性异常积蓄抗性降低20%，持续8秒，相同属性类型的效果不可叠加。"
+    "name_en": "Freedom Blues"
   },
   {
     "id": 32500,
     "slug": "polar-metal",
     "name": "极地重金属",
-    "name_en": "Polar Metal",
-    "subtitle": "冰属性伤害提升",
-    "two_piece_text": "冰属性伤害+10%。",
-    "two_piece_bonus": {
-      "stat": "ice_dmg_pct",
-      "value": 10.0,
-      "is_percent": true
-    },
-    "four_piece_text": "[普通攻击]和[冲刺攻击]造成的伤害提升20%，队伍中任意角色对敌人施加[冻结]或触发[碎冰]效果时，该增益效果额外提升20%，持续12秒。"
+    "name_en": "Polar Metal"
   },
   {
     "id": 31100,
     "slug": "puffer-electro",
     "name": "河豚电音",
-    "name_en": "Puffer Electro",
-    "subtitle": "穿透率提升",
-    "two_piece_text": "穿透率+8%。",
-    "two_piece_bonus": {
-      "stat": "pen_ratio_pct",
-      "value": 8.0,
-      "is_percent": true
-    },
-    "four_piece_text": "[终结技]造成的伤害提升20%；发动[终结技]时，装备者的攻击力提升15%，持续12秒。"
+    "name_en": "Puffer Electro"
   },
   {
     "id": 32200,
     "slug": "inferno-metal",
     "name": "炎狱重金属",
-    "name_en": "Inferno Metal",
-    "subtitle": "火属性伤害提升",
-    "two_piece_text": "火属性伤害+10%。",
-    "two_piece_bonus": {
-      "stat": "fire_dmg_pct",
-      "value": 10.0,
-      "is_percent": true
-    },
-    "four_piece_text": "攻击命中处于[灼烧]状态下的敌人时，装备者的暴击率提升28%，持续8秒。"
+    "name_en": "Inferno Metal"
   },
   {
     "id": 31000,
     "slug": "woodpecker-electro",
     "name": "啄木鸟电音",
-    "name_en": "Woodpecker Electro",
-    "subtitle": "暴击率提升",
-    "two_piece_text": "暴击率+8%。",
-    "two_piece_bonus": {
-      "stat": "crit_rate_pct",
-      "value": 8.0,
-      "is_percent": true
-    },
-    "four_piece_text": "[普通攻击]、[闪避反击]或[强化特殊技]命中敌人并触发暴击时，分别为装备者提供1层增益效果，每层增益效果使装备者的攻击力提升9%，持续6秒，不同招式分别结算持续时间。"
+    "name_en": "Woodpecker Electro"
   },
   {
     "id": 31500,
     "slug": "soul-rock",
     "name": "灵魂摇滚",
-    "name_en": "Soul Rock",
-    "subtitle": "防御力提升",
-    "two_piece_text": "防御力+16%。",
-    "two_piece_bonus": {
-      "stat": "def_pct",
-      "value": 16.0,
-      "is_percent": true
-    },
-    "four_piece_text": "受到敌方攻击并损失生命值时，装备者受到的伤害降低40%，持续2.5秒，15秒内最多触发一次。"
+    "name_en": "Soul Rock"
   },
   {
     "id": 31200,
     "slug": "shockstar-disco",
     "name": "震星迪斯科",
-    "name_en": "Shockstar Disco",
-    "subtitle": "冲击力提升",
-    "two_piece_text": "冲击力+6%。",
-    "two_piece_bonus": {
-      "stat": "impact_pct",
-      "value": 6.0,
-      "is_percent": true
-    },
-    "four_piece_text": "[普通攻击]、[冲刺攻击]、[闪避反击]对主要攻击目标造成的失衡值提升20%。"
+    "name_en": "Shockstar Disco"
   },
   {
     "id": 32400,
     "slug": "thunder-metal",
     "name": "雷暴重金属",
-    "name_en": "Thunder Metal",
-    "subtitle": "电属性伤害提升",
-    "two_piece_text": "电属性伤害+10%。",
-    "two_piece_bonus": {
-      "stat": "electric_dmg_pct",
-      "value": 10.0,
-      "is_percent": true
-    },
-    "four_piece_text": "当场上存在处于[感电]状态下的敌人时，装备者的攻击力提升28%。"
+    "name_en": "Thunder Metal"
   },
   {
     "id": 31400,
     "slug": "hormone-punk",
     "name": "激素朋克",
-    "name_en": "Hormone Punk",
-    "subtitle": "攻击力提升",
-    "two_piece_text": "攻击力+10%。",
-    "two_piece_bonus": {
-      "stat": "atk_pct",
-      "value": 10.0,
-      "is_percent": true
-    },
-    "four_piece_text": "成为接战状态下的当前操作角色时，装备者的攻击力提升25%，持续10秒，20秒内最多触发一次。"
+    "name_en": "Hormone Punk"
   },
   {
     "id": 32600,
     "slug": "fanged-metal",
     "name": "獠牙重金属",
-    "name_en": "Fanged Metal",
-    "subtitle": "物理伤害提升",
-    "two_piece_text": "物理伤害+10%。",
-    "two_piece_bonus": {
-      "stat": "physical_dmg_pct",
-      "value": 10.0,
-      "is_percent": true
-    },
-    "four_piece_text": "队伍中任意角色对敌人施加[强击]效果时，装备者对目标造成的伤害提升35%，持续12秒。"
+    "name_en": "Fanged Metal"
   },
   {
     "id": 31600,
     "slug": "swing-jazz",
     "name": "摇摆爵士",
-    "name_en": "Swing Jazz",
-    "subtitle": "能量自动回复提升",
-    "two_piece_text": "能量自动回复+20%。",
-    "two_piece_bonus": {
-      "stat": "energy_regen_pct",
-      "value": 20.0,
-      "is_percent": true
-    },
-    "four_piece_text": "发动[连携技]或[终结技]时，全队角色造成的伤害提升15%，持续12秒，同名被动效果之间不可叠加。"
+    "name_en": "Swing Jazz"
   },
   {
     "id": 32300,
     "slug": "chaotic-metal",
     "name": "混沌重金属",
-    "name_en": "Chaotic Metal",
-    "subtitle": "以太伤害提升",
-    "two_piece_text": "以太伤害+10%。",
-    "two_piece_bonus": {
-      "stat": "ether_dmg_pct",
-      "value": 10.0,
-      "is_percent": true
-    },
-    "four_piece_text": "装备者的暴击伤害提升20%，队伍中任意角色触发[侵蚀]伤害时，该增益效果额外提升5.5%，最多叠加6层，持续8秒，重复触发时刷新持续时间。"
+    "name_en": "Chaotic Metal"
   }
 ]

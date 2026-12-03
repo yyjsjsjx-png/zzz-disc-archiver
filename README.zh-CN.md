@@ -6,7 +6,7 @@
 
 ## 从源码运行
 
-在仓库根目录用 Python 3.10 或更高版本执行 `uv sync`。实时抓包需要在 64 位 Windows 10（2004 或以上）或 Windows 11 上打开管理员终端。工具使用系统自带的 Packet Monitor。
+项目以源码发布。在仓库根目录用 Python 3.10 或更高版本执行 `uv sync`。实时抓包需要在 64 位 Windows 10（2004 或以上）或 Windows 11 上打开管理员终端。工具使用系统自带的 Packet Monitor。
 
 ```powershell
 uv run zzz-disc-archiver live --out outputs/live --lang zh
@@ -39,16 +39,10 @@ uv run zzz-disc-archiver live --out outputs/live --lang zh
 
 ## 打包
 
-可在 64 位 Windows 上用 PyInstaller 构建单文件程序，见[英文构建命令](README.md#build-a-windows-executable)。直接运行 EXE 默认进入实时抓包，可能弹出 UAC 提示。在脚本里使用 `live --json` 时，请从已提权的终端启动。
+如需单文件程序，可在 64 位 Windows 上自行用 PyInstaller 构建，见[构建命令](README.md#build-a-windows-executable)。直接运行 EXE 默认进入实时抓包，可能弹出 UAC 提示。在脚本里使用 `live --json` 时，请从已提权的终端启动。
 
 ## 社区维护
 
 游戏更新或原维护者不再跟进时，可按指南更新协议、核对实测结果，并在自己的 fork 中继续维护。 [游戏协议维护指南](docs/maintaining-profiles.zh-CN.md)
-
-## 相关项目
-
-- 上游协议和抓包实现。 [AleXu224/zzz_packet_capture](https://github.com/AleXu224/zzz_packet_capture)
-- 另一个抓包扫描工具。 [pingwinekZ/zzz_packet_capture_0delay](https://github.com/pingwinekZ/zzz_packet_capture_0delay)
-- 驱动盘导出工具。 [Treageer/zzz-drive-exporter](https://github.com/Treageer/zzz-drive-exporter)
 
 [MIT 许可证](LICENSE) · [第三方声明](THIRD_PARTY_NOTICES.md)
