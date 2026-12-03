@@ -83,6 +83,12 @@ def test_version_tracks_state_changes_and_get_disc_returns_a_copy(tmp_path):
     reloaded.reset()
     assert reloaded.version == 2
 
+    in_memory = LiveDiscArchive()
+    in_memory.load_snapshot(archive.snapshot())
+    assert in_memory.snapshot().model_dump(exclude={"updated_at"}) == archive.snapshot().model_dump(
+        exclude={"updated_at"},
+    )
+
 
 def test_localized_csv_and_snapshot_round_trip(tmp_path):
     archive = LiveDiscArchive()

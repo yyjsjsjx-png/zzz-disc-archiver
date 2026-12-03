@@ -240,6 +240,10 @@ class LiveDiscArchive:
         snap = Snapshot.model_validate_json(path.read_text(encoding="utf-8-sig"))
         if "schema_version" not in snap.model_fields_set or snap.schema_version != SCHEMA_VERSION:
             raise ValueError(f"unsupported snapshot schema version {snap.schema_version!r}")
+        return self.load_snapshot(snap)
+
+    def load_snapshot(self, snap: Snapshot) -> Snapshot:
+        """Restore an archive from an in-memory snapshot (for example one converted from another format)."""
         with self._lock:
             self._session_stream = ""
             self.player_uid = snap.player_uid
