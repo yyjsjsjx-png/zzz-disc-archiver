@@ -57,6 +57,5 @@ Use the version-update guide to refresh a game profile, verify the result, or co
 - Upstream protocol and packet-capture reference. [AleXu224/zzz_packet_capture](https://github.com/AleXu224/zzz_packet_capture)
 - Another packet-capture scanner. [pingwinekZ/zzz_packet_capture_0delay](https://github.com/pingwinekZ/zzz_packet_capture_0delay)
 - Drive disc export tooling. [Treageer/zzz-drive-exporter](https://github.com/Treageer/zzz-drive-exporter)
-- Game dialogue and language study tools. [Firebird55/Game-immersion-toolkit](https://github.com/Firebird55/Game-immersion-toolkit)
 
 [MIT license](LICENSE) · [Third-party notices](THIRD_PARTY_NOTICES.md)

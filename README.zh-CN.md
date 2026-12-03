@@ -50,6 +50,5 @@ uv run zzz-disc-archiver live --out outputs/live --lang zh
 - 上游协议和抓包实现。 [AleXu224/zzz_packet_capture](https://github.com/AleXu224/zzz_packet_capture)
 - 另一个抓包扫描工具。 [pingwinekZ/zzz_packet_capture_0delay](https://github.com/pingwinekZ/zzz_packet_capture_0delay)
 - 驱动盘导出工具。 [Treageer/zzz-drive-exporter](https://github.com/Treageer/zzz-drive-exporter)
-- 游戏对白和语言学习工具。 [Firebird55/Game-immersion-toolkit](https://github.com/Firebird55/Game-immersion-toolkit)
 
 [MIT 许可证](LICENSE) · [第三方声明](THIRD_PARTY_NOTICES.md)
