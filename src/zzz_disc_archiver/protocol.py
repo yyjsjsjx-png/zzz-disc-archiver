@@ -21,6 +21,7 @@ import json
 import math
 import struct
 from collections import deque
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -196,13 +197,17 @@ class ZzzProtocolDecoder:
         region: str | None = None,
         seed_window: int = 12,
         resume_sessions: dict[tuple[int, int], int] | None = None,
+        on_message: Callable[[float, int, int, bool], None] | None = None,
     ) -> None:
         """
         seeds: extra or overriding ``{region: seed}``; merged over the profile's ``xorSeeds``.
         region: restrict detection to one region name (default: try every known seed).
         resume_sessions: ``{(conv, token): session_key}`` from a previous run, so a restarted
             capture can continue an existing game session without re-login.
+        on_message: optional diagnostics hook called for every message of an established
+            session as ``(timestamp, cmd_id, body_len, relevant)``; exceptions are ignored.
         """
+        self.on_message = on_message
         self.profile_dir = Path(profile_dir)
         self.datamine = json.loads((self.profile_dir / "datamine.json").read_text(encoding="utf-8-sig"))
         entries = json.loads((self.profile_dir / "nap.json").read_text(encoding="utf-8-sig"))
@@ -526,6 +531,11 @@ class ZzzProtocolDecoder:
             return events
 
         # 3. session established
+        if self.on_message is not None:
+            try:
+                self.on_message(timestamp, cmd, len(body), self._is_relevant_cmd(cmd))
+            except Exception:  # a diagnostics hook must never break decoding
+                pass
         if not self._is_relevant_cmd(cmd):
             return events
         return self._emit_decoded(cmd, xor_bytes(body, session.pad), flow)

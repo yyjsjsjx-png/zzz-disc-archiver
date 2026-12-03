@@ -205,10 +205,24 @@ class LiveDiscArchive:
         self.last_full_sync: dict[str, str] = {}
         self.complete = False
         self.updated_at = datetime.now().astimezone()
+        # Bumped on every state change; lets callers cache derived views. Not persisted.
+        self.version = 0
+
+    @property
+    def lock(self) -> threading.RLock:
+        """Hold this to read several attributes consistently while events are being applied."""
+        return self._lock
+
+    def get_disc(self, uid: str) -> DiscItem | None:
+        """Thread-safe copy of one disc, or ``None`` if it is not (or no longer) in the inventory."""
+        with self._lock:
+            disc = self.discs.get(str(uid))
+            return disc.model_copy(deep=True) if disc is not None else None
 
     def reset(self, player_uid: str = "", region: str = "") -> None:
         """Clear inventory and full-sync history when the account changes."""
         with self._lock:
+            self.version += 1
             self._session_stream = ""
             self.player_uid = player_uid
             self.region = region
@@ -238,6 +252,7 @@ class LiveDiscArchive:
             self.last_full_sync = dict(snap.last_full_sync)
             self.complete = snap.complete
             self.updated_at = snap.updated_at
+            self.version += 1
         return snap
 
     def apply_event(self, event: dict[str, Any]) -> dict[str, Any]:
@@ -246,12 +261,14 @@ class LiveDiscArchive:
         stream = str(event.get("flow_id") or "").rsplit("/", 1)[-1]
         with self._lock:
             if kind in ("session_ready", "session_resumed"):
+                self.version += 1
                 return self._activate_session(event, stream)
             if kind not in _FULL_SYNC_KEYS and kind not in _DELTA_KINDS:
                 return {"kind": "noop"}
             if stream and self._session_stream and stream != self._session_stream:
                 return {"kind": "noop"}
 
+            self.version += 1
             now = datetime.now().astimezone()
             now_iso = now.isoformat(timespec="seconds")
             result = self._apply_inventory_event(kind, event, now_iso)

@@ -168,6 +168,24 @@ def test_resume_decodes_a_fragmented_first_message():
     assert end[0]["discs"][0]["uid"] == DISC_UID
 
 
+def test_on_message_hook_sees_established_traffic_and_cannot_break_decoding():
+    session_key = 0x1122334455667788
+    seen = []
+
+    def hook(timestamp, cmd, body_len, relevant):
+        seen.append((cmd, relevant))
+        raise RuntimeError("diagnostics failure")
+
+    decoder = ZzzProtocolDecoder(resume_sessions={(CONV, TOKEN): session_key}, on_message=hook)
+    pad = xor_pad(session_key, session=True)
+    message = _message(decoder.cmd_discs, _inventory(decoder), pad)
+
+    events = _feed(decoder, _packet(647, 0, message))
+
+    assert [event["kind"] for event in events] == ["session_resumed", "discs_full"]
+    assert seen == [(decoder.cmd_discs, True)]
+
+
 def test_capture_can_refuse_to_overwrite(tmp_path):
     path = tmp_path / "existing.pcapng"
     path.write_bytes(b"previous capture")

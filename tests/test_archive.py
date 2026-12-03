@@ -59,6 +59,31 @@ def test_inventory_reuse_requires_matching_account(
     }) == {"kind": "noop"}
 
 
+def test_version_tracks_state_changes_and_get_disc_returns_a_copy(tmp_path):
+    archive = LiveDiscArchive()
+    start = archive.version
+    archive.apply_event(_session("101"))
+    archive.apply_event({"kind": "discs_full", "discs": [_disc(25)], "flow_id": "adapter/first"})
+    after_events = archive.version
+    assert after_events == start + 2
+
+    assert archive.apply_event({"kind": "login_detected"}) == {"kind": "noop"}
+    assert archive.version == after_events
+
+    disc = archive.get_disc("25")
+    assert disc is not None and disc.locked
+    disc.locked = False
+    assert archive.get_disc(25).locked
+    assert archive.get_disc("26") is None
+
+    path = archive.export_all(tmp_path)["snapshot_json"]
+    reloaded = LiveDiscArchive()
+    reloaded.load_snapshot_file(path)
+    assert reloaded.version == 1
+    reloaded.reset()
+    assert reloaded.version == 2
+
+
 def test_localized_csv_and_snapshot_round_trip(tmp_path):
     archive = LiveDiscArchive()
     archive.apply_event(_session("101"))
